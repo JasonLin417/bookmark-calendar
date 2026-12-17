@@ -439,7 +439,6 @@ return '<div class="cardWrap" data-wrap="'+esc(r.id)+'"><div class="cardBg"><div
 +'<button data-act="del" data-id="'+esc(r.id)+'" aria-label="'+esc(t("del"))+'" title="'+esc(t("del"))+'">'+TRASH_SVG+"</button>"
 +"</div></article></div>";
 }
-function listHTML(list){return list.length?sorted(list).map(cardHTML).join(""):'<div class="empty">'+esc(t("empty"))+"</div>"}
 async function hydrateThumbs(root){
 for(const slot of root.querySelectorAll("[data-thumb]")){
 const r=records.find(x=>x.id===slot.dataset.thumb);if(!r)continue;
@@ -449,7 +448,8 @@ if(key)src=await blobURL(key);
 if(!src&&r.thumbUrl)src=r.thumbUrl;
 if(src&&slot.isConnected){
 const img=document.createElement("img");img.className="thumb";img.alt="";img.referrerPolicy="no-referrer";
-img.onerror=()=>{if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords()}if(slot.isConnected&&img.isConnected)slot.innerHTML='<img class="thumb" alt="" src="'+placeholderThumb(r.url)+'">'};
+img.onerror=()=>{if(src&&src.includes("instagram.com/p/")&&src.includes("size=l")){const alt=src.replace("size=l","size=m");if(r.thumbUrl===src){r.thumbUrl=alt;saveRecords()}src=alt;img.src=alt;return}
+if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords()}if(slot.isConnected&&img.isConnected)slot.innerHTML='<img class="thumb" alt="" src="'+placeholderThumb(r.url)+'">'};
 img.src=src;slot.innerHTML="";slot.appendChild(img);
 }
 }}
@@ -480,7 +480,6 @@ bindCards(v);hydrateThumbs(v);
 if(keepScroll){const maxY=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);window.scrollTo(0,Math.min(keepY,maxY));requestAnimationFrame(()=>{const m=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);window.scrollTo(0,Math.min(keepY,m))})}
 else window.scrollTo(0,0);
 }
-function refreshListOnly(){render()}
 /* calendar */
 function calYM(){if(!state.calCursor){const td=taipeiToday();state.calCursor=td.slice(0,7);state.selDate=td}const[y,m]=state.calCursor.split("-").map(Number);return{y,m}}
 function shiftMonth(n){const{y,m}=calYM();const d=new Date(y,m-1+n,1);state.calCursor=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
@@ -664,15 +663,30 @@ for(const k of ["og:image:secure_url","og:image","og:image:url","twitter:image",
 if(found[k]){try{return new URL(found[k],baseUrl).href}catch(e){return found[k]}}}
 return "";
 }
+/* v53: direct-image thumb candidates that load via <img> with no CORS
+   fetch (Microlink API is rate-limited on Lin's IP, so meta fetch often
+   fails while the image itself is reachable). IG media endpoint redirects
+   to the post photo; Threads/FB/X use Microlink embed=image.url, which
+   redirects to the og:image. Used only when meta fetch fails/no image;
+   placeholder shows only if the <img> itself errors. */
+function directThumbCandidate(url){
+const u=String(url||"");
+const ig=u.match(/instagram\.com\/(?:p|reel|tv)\/([\w-]+)/i);
+if(ig)return "https://www.instagram.com/p/"+ig[1]+"/media/?size=l";
+const host=domainOf(u);
+if(/(^|\.)threads\.(com|net)$/.test(host)||/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(host)||/(^|\.)(x|twitter)\.com$/.test(host))
+return "https://api.microlink.io/?url="+encodeURIComponent(u)+"&meta=false&embed=image.url";
+return "";
+}
 function fetchJson(url,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||12000);
 const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onAbort,{once:true})}
 const done=()=>{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)};
 return fetch(url,{signal:ctl.signal}).then(r=>{done();if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{done();throw e})}
-async function metaMicrolink(url,signal){
+async function metaMicrolink(url,signal,ms){
 /* v49: simple single source + prerender=false (tested Threads ~0.7s
    vs ~5s, image+title returned). v50: 12s window (Lin delegated
    the timing; real photo/video thumbs over platform placeholders). */
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&prerender=false",12000,signal);
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&prerender=false",ms||12000,signal);
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
 /* Post/content image only — never avatar/logo. */
@@ -765,25 +779,29 @@ if(!yt&&isDirectImageUrl(url)){meta.image=url;meta.imageScore=190;preloadThumb(m
    screenshot/embed/proxy races — failure keeps the platform placeholder.
    Still bounded by the save-first 12s background window (signal). */
 const host=domainOf(url);
+const directCand=yt?"":directThumbCandidate(url);
+if(directCand)preloadThumb(directCand); /* warm <img> cache in parallel, no CORS */
 try{
 let m=null;
 if(yt)m=await metaOembed(url,signal);
 else if(/(^|\.)tiktok\.com$/.test(host)||host.includes("douyin"))m=await metaTikTokOembed(url,signal);
 else if(/(^|\.)(x|twitter)\.com$/.test(host))m=await metaXSyndication(url,signal);
-else m=await metaMicrolink(url,signal);
+else m=await metaMicrolink(url,signal,directCand?Math.min(budget,8000):12000);
 if(m){
 if(!meta.title&&m.title)meta.title=m.title;
 if(m.image&&!yt){meta.image=m.image;meta.imageScore=m.imageScore||150}
 }
-}catch(e){/* fail/timeout: keep cache/YouTube thumb, else placeholder */}
+}catch(e){/* fail/timeout/rate-limit: fall through to direct candidate */}
+if(!meta.image&&directCand){meta.image=directCand;meta.imageScore=140;meta.imageDirect=true}
 if(meta.image)preloadThumb(meta.image);
 metaCacheSet(url,meta);
 return meta;
 }finally{clearTimeout(killTimer);ctl.abort()}
 }
-async function cacheThumb(r,imageUrl,budgetMs){
+async function cacheThumb(r,imageUrl,budgetMs,skipDownload){
 if(!imageUrl||!/^https?:\/\//i.test(imageUrl))return; /* placeholder (data:) is display-only, never stored */
 r.thumbSrc=imageUrl;r.thumbUrl=imageUrl;delete r.thumbSuspect;saveRecords();
+if(skipDownload)return; /* direct candidate: <img> loads it, fetch() would hit CORS */
 const budget=budgetMs==null?RECOG_BUDGET_MS:budgetMs;
 if(budget<=150)return; /* window over: keep remote thumbUrl, stop here */
 const thumbStartedAt=Date.now();const thumbLeft=()=>budget-(Date.now()-thumbStartedAt);
@@ -808,7 +826,7 @@ if(meta.title&&titleIsAuto(r)&&r.title!==meta.title){r.title=meta.title;r.titleA
 if(meta.image&&(!r.thumbId&&!r.thumbUrl||r.thumbSuspect)){
 if(r.thumbId&&r.thumbSrc!==meta.image)await blobDel(r.thumbId);
 if(r.thumbSrc!==meta.image){r.thumbId=null;r.thumbUrl=""}
-await cacheThumb(r,meta.image,budgetMs);changed=true}
+await cacheThumb(r,meta.image,budgetMs,!!meta.imageDirect);changed=true}
 if(changed)saveRecords();
 return changed;
 }
@@ -973,7 +991,7 @@ cacheThumb(r,meta.image,recogLeft()).catch(()=>{}).finally(()=>{
 metaLoading.delete(r.id);recogFinish(r.id);render(true)});
 }
 else{metaLoading.delete(r.id);
-if(needsMeta(r))backfillMeta();
+if(needsMeta(r)&&!pendingJob)backfillMeta();
 else if(!pendingJob){recogStart(r.id);recogFinish(r.id)}
 render(true)}
 };
@@ -1293,6 +1311,15 @@ try{if(!localStorage.getItem("lc_v51_muse_thumb_retry")){
 let cleared=false;
 for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
 localStorage.setItem("lc_v51_muse_thumb_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+/* v53 one-time: direct-image thumb candidates (IG media endpoint,
+   Threads/FB/X Microlink embed) bypass Microlink API rate limits.
+   Records that failed before get ONE more 12s attempt. */
+try{if(!localStorage.getItem("lc_v53_direct_thumb_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
+localStorage.setItem("lc_v53_direct_thumb_retry","1");
 if(cleared)saveRecords();
 }}catch(e){}
 render();
