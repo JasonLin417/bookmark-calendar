@@ -291,11 +291,23 @@ if(h.includes("youtube")||h==="youtu.be")return "YouTube";if(h.includes("faceboo
 if(h==="x.com"||h.includes("twitter"))return "X";if(h.includes("tiktok"))return "TikTok";
 const base=h.split(".")[0];return base?base.charAt(0).toUpperCase()+base.slice(1):h}
 function isUrlTitle(r){return !r.title||r.title===r.url||r.title===domainOf(r.url)||r.title===siteName(r.url)}
+const OCR_COMMON_WORDS=new Set(("the of and a an in is it you that he was for on are as with his they i at be this have from or one had by word but not what all were we when your can said there use each which she do how their if will up other about out many then them these so some her would make like him into time has look two more write go see number no way could people my than first water been call who oil its now find long down day did get come made may part over new sound take only little work know place year live me back give most very after thing our just name good sentence man think say great where help through much before line right too mean old any same tell boy follow came want show also around form three small set put end does another well large must big even such because turn here why ask went men read need land different home us move try kind hand picture again change off play spell air away animal house point page letter mother answer found study still learn should world high every near add food between own below country plant last school father keep tree never start city earth eye light thought head under story saw left few while along might close something seem next hard open example begin life always those both paper together got group often run sale off new year day time love happy birthday photo video instagram threads youtube facebook tiktok follow like share comment post story reel music song dance food travel taiwan taipei japan korea").split(" "));
+function isGoodOcrLine(line){
+const t=String(line||"").trim();if(t.length<4)return false;
+const toks=t.split(/\s+/);
+if(toks.length>=4&&toks.filter(x=>x.length===1).length/toks.length>0.35)return false;
+const compact=t.replace(/\s/g,"");
+const symbols=(compact.match(/[^\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3A-Za-z0-9]/g)||[]).length;
+if(symbols/Math.max(compact.length,1)>0.25)return false;
+const cjk=(compact.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3]/g)||[]).length;
+if(cjk>=4&&cjk/compact.length>=0.5)return true;
+const words=(t.toLowerCase().match(/[a-z']+/g)||[]);
+const common=words.filter(w=>OCR_COMMON_WORDS.has(w)).length;
+if(common>=3&&common/Math.max(words.length,1)>=0.5)return true;
+return false}
 function isGarbledText(txt){const t=String(txt||"").trim();if(!t)return false;
-const toks=t.split(/\s+/);if(toks.length>=3&&toks.every(x=>x.length===1))return true;
-const compact=t.replace(/\s/g,"");if(compact.length<6)return false;
-const good=(compact.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3A-Za-z0-9]/g)||[]).length;
-return good/compact.length<0.55}
+if(/^(相簿照片|写真|앨범 사진|Album photo)\b/.test(t))return false;
+return !t.split(/\n+/).some(isGoodOcrLine)}
 function photoTitle(){const m={"zh-Hant":"相簿照片","ja":"写真","ko":"앨범 사진","en-US":"Album photo","en-GB":"Album photo"};
 return (m[settings.lang]||m["zh-Hant"])+" "+taipeiToday().replace(/-/g,"/")}
 function displayTitleHTML(r){
@@ -306,7 +318,7 @@ return esc(r.title||tagName(r.tag))}
 function recognizingHTML(){return '<span class="recognizing" role="status">'+esc(t("recognizing").replace(/[…\.]+$/,""))+'<span class="dots"><i></i><i></i><i></i></span></span>'}
 function cardHTML(r){
 const srcLab=r.source&&r.source!=="manual"?'<span>'+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span>":"";
-const noteTxt=(r.source==="album"||r.source==="camera")&&isGarbledText(r.note)?"":r.note;
+const noteTxt=(r.source==="album"||r.source==="camera")?String(r.note||"").split(/\n+/).filter(isGoodOcrLine).join("\n"):r.note;
 const sub=noteTxt?'<div class="cardNote">'+esc(noteTxt)+"</div>":(r.url?'<div class="cardDomain">'+esc(domainOf(r.url))+"</div>":"");
 return '<div class="cardWrap" data-wrap="'+r.id+'"><div class="cardBg"><div class="favSide">'+STAR_SVG+'</div><button class="delSide" data-delbg="'+r.id+'">'+esc(t("del"))+'</button></div>'
 +'<article class="card" data-card="'+r.id+'"><div class="cardTop">'
@@ -510,6 +522,8 @@ function parseMetaHtml(html,url){
 const doc=new DOMParser().parseFromString(html,"text/html");
 const og=q=>{const el=doc.querySelector('meta[property="'+q+'"],meta[name="'+q+'"]');return el?el.getAttribute("content")||"":""};
 const meta={title:og("og:title")||og("twitter:title")||(doc.title||"").trim(),image:cleanMetaImage(og("og:image"))||cleanMetaImage(og("twitter:image"))||cleanMetaImage(og("og:image:secure_url"))||""};
+if(!meta.image){const imgs=[...doc.querySelectorAll("img[src]")].map(im=>im.getAttribute("src")||"").filter(src=>src&&!isAvatarImage(src));
+meta.image=imgs.find(src=>/scontent|cdninstagram|pbs\.twimg|tiktokcdn|fbcdn/i.test(src))||imgs[0]||""}
 if(meta.image){try{meta.image=new URL(meta.image,url).href}catch(e){}}
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
@@ -524,7 +538,9 @@ async function metaProxy(url,which){
 const enc=encodeURIComponent(url);
 const eps=["https://api.allorigins.win/raw?url="+enc,
 "https://corsproxy.io/?url="+enc,
-"https://api.codetabs.com/v1/proxy?quest="+enc];
+"https://api.codetabs.com/v1/proxy?quest="+enc,
+"https://api.cors.lol/?url="+enc,
+"https://cors.eu.org/"+url];
 return parseMetaHtml(await fetchText(eps[which],10000),url);
 }
 async function metaMicrolink(url){
@@ -550,6 +566,64 @@ const j=await Promise.any(eps.map(e=>fetchJson(e,8000)));
 const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||"")};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
+}
+
+async function metaAllOriginsGet(url){
+const j=await fetchJson("https://api.allorigins.win/get?url="+encodeURIComponent(url),12000);
+if(!j||!j.contents)throw new Error("empty");
+return parseMetaHtml(j.contents,url);
+}
+function socialEmbedUrls(url){
+const out=[];let u;try{u=new URL(url)}catch(e){return out}
+const host=u.hostname.replace(/^www\./,"");
+if(host.includes("instagram")){
+const m=u.pathname.match(/^\/(p|reel|reels|tv)\/([\w-]+)/);
+if(m)out.push("https://www.instagram.com/"+m[1]+"/"+m[2]+"/embed/");
+out.push(url+(url.includes("?")?"&":"?")+"__a=1&__d=dis");
+}
+if(host.includes("threads")){
+out.push(url+(url.includes("?")?"&":"?")+"__a=1");
+const m=u.pathname.match(/^\/@([\w.]+)\/post\/([\w-]+)/);
+if(m)out.push("https://www.threads.net/@"+m[1]+"/post/"+m[2]+"/embed");
+}
+return out;
+}
+async function metaSocialEmbed(url){
+const variants=socialEmbedUrls(url);
+if(!variants.length)throw new Error("none");
+const jobs=[];
+for(const v of variants){jobs.push(metaProxy(v,0));jobs.push(metaProxy(v,2))}
+return Promise.any(jobs);
+}
+async function metaXSyndication(url){
+const m=String(url).match(/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/);
+if(!m)throw new Error("none");
+const api="https://cdn.syndication.twimg.com/tweet-result?id="+m[1]+"&lang=en&token=x";
+let j=null;
+try{j=await fetchJson(api,8000)}catch(e){
+const txt=await fetchText("https://api.allorigins.win/raw?url="+encodeURIComponent(api),10000);
+j=JSON.parse(txt);
+}
+const media=(j&&j.mediaDetails&&j.mediaDetails[0])||null;
+const photo=(j&&j.photos&&j.photos[0])||null;
+const video=(j&&j.video&&j.video.poster)||"";
+const image=cleanMetaImage((media&&media.media_url_https)||(photo&&photo.url)||video||"");
+const title=j&&j.text?String(j.text).replace(/https?:\/\/\S+/g,"").trim().slice(0,120):"";
+if(!title&&!image)throw new Error("empty");
+return {title:title,image:image};
+}
+function microlinkEmbedImage(url){
+return "https://api.microlink.io/?url="+encodeURIComponent(url)+"&meta=false&embed=image.url";
+}
+function validateImageUrl(src,ms){
+return new Promise(res=>{
+const im=new Image();let done=false;
+const finish=v=>{if(!done){done=true;res(v)}};
+im.onload=()=>finish(im.naturalWidth>8&&im.naturalHeight>8);
+im.onerror=()=>finish(false);
+setTimeout(()=>finish(false),ms||8000);
+im.referrerPolicy="no-referrer";im.src=src;
+});
 }
 async function metaScreenshot(url){
 const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=true&audio=false&video=false&iframe=false&palette=false",14000);
@@ -581,25 +655,29 @@ try{localStorage.setItem("lc_meta_"+url,JSON.stringify({at:Date.now(),meta:meta}
 }
 function preloadThumb(imageUrl){if(imageUrl){try{const im=new Image();im.src=imageUrl}catch(e){}}}
 const fetchMetaInflight={};
-function fetchMeta(url){if(fetchMetaInflight[url])return fetchMetaInflight[url];const pr=fetchMetaCore(url).finally(()=>{delete fetchMetaInflight[url]});fetchMetaInflight[url]=pr;return pr}
-async function fetchMetaCore(url){
-const cached=metaCacheGet(url);
+function fetchMeta(url,force){const key=url+(force?"|force":"");if(fetchMetaInflight[key])return fetchMetaInflight[key];const pr=fetchMetaCore(url,force).finally(()=>{delete fetchMetaInflight[key]});fetchMetaInflight[key]=pr;return pr}
+async function fetchMetaCore(url,force){
+const cached=force?null:metaCacheGet(url);
 if(cached&&cached.title&&cached.image){preloadThumb(cached.image);return {title:cached.title,image:cached.image}}
 const meta={title:(cached&&cached.title)||"",image:cleanMetaImage(cached&&cached.image)};
 const yt=youtubeId(url);if(yt)meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
 const merge=m=>{if(!meta.title&&m.title)meta.title=m.title;
 if(!meta.image&&m.image&&!isAvatarImage(m.image)){meta.image=m.image;preloadThumb(meta.image)}};
-/* Primary path (original v3 behavior): single Microlink call first, and
-   saving waits for it — thumbnail + title ready immediately on save. */
-try{merge(await metaMicrolink(url))}catch(e){}
-if(!(meta.title&&meta.image)){
-/* Fallbacks only if Microlink failed/empty: direct og, oEmbed, proxies. */
-const jobs=[metaDirect(url),metaOembed(url),metaProxy(url,0),metaProxy(url,1),metaProxy(url,2)];
+/* All sources in parallel, partials merged; first complete title+image
+   wins. Microlink alone was rate-limited/empty on Lin's phone. */
+const jobs=[metaMicrolink(url),metaDirect(url),metaOembed(url),
+metaProxy(url,0),metaProxy(url,1),metaProxy(url,2),metaProxy(url,3),metaProxy(url,4),
+metaAllOriginsGet(url),metaSocialEmbed(url),metaXSyndication(url)];
 await new Promise(done=>{
-let pending=jobs.length;
-const check=()=>{if((meta.title&&meta.image)||pending<=0)done()};
+let pending=jobs.length,finished=false;
+const check=()=>{if(!finished&&((meta.title&&meta.image)||pending<=0)){finished=true;done()}};
+setTimeout(()=>{if(!finished){finished=true;done()}},18000);
 jobs.forEach(job=>job.then(m=>{merge(m);pending--;check()}).catch(()=>{pending--;check()}));
 });
+if(!meta.image){
+/* Microlink embed returns the post image directly as an image response. */
+const embed=microlinkEmbedImage(url);
+if(await validateImageUrl(embed,8000)){meta.image=embed;preloadThumb(embed)}
 }
 if(!meta.image){
 try{const shot=await metaScreenshot(url);if(shot.image){meta.image=shot.image;preloadThumb(meta.image)}if(!meta.title&&shot.title)meta.title=shot.title}catch(e){}
@@ -620,7 +698,7 @@ return r.titleAuto===true;
 }
 function needsMeta(r){
 if(!r.url)return false;
-const hasThumb=!!(((r.thumbId&&!r.thumbSuspect)||(r.thumbUrl&&!isAvatarImage(r.thumbUrl)))||(r.attType&&r.attType.startsWith("image/")&&r.attId));
+const hasThumb=!!((((r.thumbId&&!r.thumbSuspect&&!isAvatarImage(r.thumbSrc))||(r.thumbUrl&&!isAvatarImage(r.thumbUrl)))&&!r.thumbSuspect)||(r.attType&&r.attType.startsWith("image/")&&r.attId));
 const hasTitle=!titleIsAuto(r)||!!(r.title&&r.title!==r.url&&r.title!==domainOf(r.url)&&r.title!==siteName(r.url));
 return !hasThumb||!hasTitle;
 }
@@ -651,7 +729,7 @@ const r=queue[idx++];
 while(needsMeta(r)&&(metaSessionTries[r.id]||0)<10){
 metaSessionTries[r.id]=(metaSessionTries[r.id]||0)+1;
 metaLoading.add(r.id);render(true);
-try{const meta=await fetchMeta(r.url);await applyMeta(r,meta)}catch(e){}
+try{const force=!!(r.thumbSuspect||isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc));const meta=await fetchMeta(r.url,force);await applyMeta(r,meta)}catch(e){}
 if(needsMeta(r)&&(metaSessionTries[r.id]||0)<10)
 await new Promise(res=>setTimeout(res,metaSessionTries[r.id]===1?2000:metaSessionTries[r.id]===2?5000:30000));
 }
@@ -866,17 +944,9 @@ const result=await worker.recognize(small);
 return result.data.text||"";
 }
 function cleanOcrLines(text){
-return String(text||"").split(/\n+/).map(s=>s.trim()).filter(line=>{
-if(line.length<3)return false;
-const toks=line.split(/\s+/);
-if(toks.length>=3&&toks.every(x=>x.length===1))return false; /* spaced single chars = garble */
-if((line.match(/[|~^\\#@*_=<>{}\[\]]/g)||[]).length>=2)return false;
-if(toks.length>=5&&toks.filter(x=>x.length===1).length/toks.length>0.35)return false;
-const compact=line.replace(/\s/g,"");
-const good=(compact.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3A-Za-z0-9]/g)||[]).length;
-if(good<3)return false;
-return good/compact.length>=0.6;
-})}
+return String(text||"").split(/\n+/).map(s=>s.trim())
+.filter(line=>isGoodOcrLine(line)&&!/https?:\/\//i.test(line)&&!/(?:www\.)?[a-z0-9-]+\.[a-z]{2,}(?:\/|$)/i.test(line));
+}
 function extractInfo(text,isOcr){
 const info={url:"",title:"",watchDate:"",note:""};
 const urlM=text.match(/https?:\/\/[^\s"'<>]+|(?:www\.)?[a-z0-9-]+\.[a-z]{2,}(?:\/[^\s"'<>]*)?/i);
@@ -887,9 +957,8 @@ const lines=(isOcr?cleanOcrLines(text):text.split(/\n+/).map(s=>s.trim()).filter
 .filter(s=>!/https?:\/\//i.test(s));
 if(lines.length)info.title=lines[0].slice(0,80);
 if(isOcr){const joined=lines.join("\n").trim();
-const goodChars=(joined.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3A-Za-z0-9]/g)||[]).length;
-info.note=goodChars>=8?joined.slice(0,500):"";
-if(goodChars<8){info.title="";info.note=""}}
+info.note=joined?joined.slice(0,500):"";
+if(!lines.length){info.title="";info.note=""}}
 else info.note=text.trim().slice(0,500);
 return info;
 }
@@ -1015,7 +1084,8 @@ metaCachePurgeEmpty();
 /* v28: old thumbs may be avatar/logo (source unknown) — refetch social ones */
 let migrated=false;
 for(const r of records){if(!r.url)continue;
-if(r.thumbUrl&&isAvatarImage(r.thumbUrl)){r.thumbUrl="";migrated=true}
+if(isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc)){r.thumbUrl="";r.thumbSuspect=true;
+try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];migrated=true}
 if(r.thumbId&&!r.thumbSrc&&!(r.attType&&r.attType.startsWith("image/")&&r.attId)&&/(instagram\.com|threads\.(com|net)|facebook\.com|fb\.watch|x\.com|twitter\.com)/.test(domainOf(r.url))){r.thumbSuspect=true;migrated=true}}
 if(migrated)saveRecords();
 render();
