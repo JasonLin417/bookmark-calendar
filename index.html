@@ -664,9 +664,9 @@ const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else sign
 const done=()=>{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)};
 return fetch(url,{signal:ctl.signal}).then(r=>{done();if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{done();throw e})}
 async function metaMicrolink(url,signal){
-/* v48: restored early working call — Microlink only, minimal params
-   (just url, no extra params, no competing fallback races). */
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url),5000,signal);
+/* v49: simple single source + prerender=false (tested Threads ~0.7s
+   vs ~5s, image+title returned) so it fits the 5s window. */
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&prerender=false",5000,signal);
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
 /* Post/content image only — never avatar/logo. */
@@ -1283,13 +1283,13 @@ if(isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc)){r.thumbUrl="";r.thumbSu
 try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];migrated=true}
 if(r.thumbId&&!r.thumbSrc&&!(r.attType&&r.attType.startsWith("image/")&&r.attId)&&/(instagram\.com|threads\.(com|net)|facebook\.com|fb\.watch|x\.com|twitter\.com)/.test(domainOf(r.url))){r.thumbSuspect=true;migrated=true}}
 if(migrated)saveRecords();
-/* v48 one-time: records that failed under the competing-fallback versions
-   (marked recogDone) get ONE more 5s attempt with the restored simple
-   fetch; after that recogDone stops them again as before. */
-try{if(!localStorage.getItem("lc_v48_simple_retry")){
+/* v49 one-time: records that failed before (marked recogDone) get ONE
+   more 5s attempt with prerender=false; after that recogDone stops
+   them again as before. */
+try{if(!localStorage.getItem("lc_v49_prerender_retry")){
 let cleared=false;
 for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
-localStorage.setItem("lc_v48_simple_retry","1");
+localStorage.setItem("lc_v49_prerender_retry","1");
 if(cleared)saveRecords();
 }}catch(e){}
 render();
