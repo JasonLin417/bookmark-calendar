@@ -506,19 +506,31 @@ function isAvatarImage(u){return !!u&&/profile_images|\/profile\/|profile_banner
 function cleanMetaImage(u){return u&&!isAvatarImage(u)?u:""}
 function fetchJson(url,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||5000);
 return fetch(url,{signal:ctl.signal}).then(r=>{clearTimeout(to);if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{clearTimeout(to);throw e})}
-async function metaDirect(url){
-const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),5000);
-const res=await fetch(url,{signal:ctl.signal});clearTimeout(to);
-if(!res.ok)throw new Error("bad");
-const html=await res.text();const doc=new DOMParser().parseFromString(html,"text/html");
+function parseMetaHtml(html,url){
+const doc=new DOMParser().parseFromString(html,"text/html");
 const og=q=>{const el=doc.querySelector('meta[property="'+q+'"],meta[name="'+q+'"]');return el?el.getAttribute("content")||"":""};
-const meta={title:og("og:title")||og("twitter:title")||(doc.title||"").trim(),image:cleanMetaImage(og("og:image"))||cleanMetaImage(og("twitter:image"))||""};
+const meta={title:og("og:title")||og("twitter:title")||(doc.title||"").trim(),image:cleanMetaImage(og("og:image"))||cleanMetaImage(og("twitter:image"))||cleanMetaImage(og("og:image:secure_url"))||""};
 if(meta.image){try{meta.image=new URL(meta.image,url).href}catch(e){}}
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
-async function metaMicrolink(url,prerender){
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=false&audio=false&video=false&iframe=false&palette=false&prerender="+(prerender?"true":"false"),15000);
+async function fetchText(u,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||8000);
+try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error("bad");return await res.text()}finally{clearTimeout(to)}}
+async function metaDirect(url){return parseMetaHtml(await fetchText(url,5000),url)}
+/* CORS proxies: Microlink free tier is rate-limited per IP and Lin's phone
+   may be throttled after many tests; these fetch the page server-side so
+   og:title/og:image can be parsed even when direct fetch is CORS-blocked. */
+async function metaProxy(url,which){
+const enc=encodeURIComponent(url);
+const eps=["https://api.allorigins.win/raw?url="+enc,
+"https://corsproxy.io/?url="+enc,
+"https://api.codetabs.com/v1/proxy?quest="+enc];
+return parseMetaHtml(await fetchText(eps[which],10000),url);
+}
+async function metaMicrolink(url){
+/* Original working call: minimal params only (just url). Extra params and
+   dual prerender races may trigger Microlink rate-limit / empty results. */
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url),20000);
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
 /* Post/content image only — never avatar/logo; screenshot is the fallback. */
@@ -530,10 +542,11 @@ async function metaOembed(url){
 const host=(()=>{try{return new URL(url).hostname.replace(/^www\./,"")}catch(e){return ""}})();
 const eps=[];
 if(youtubeId(url))eps.push("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(url));
-if(/(instagram\.com|facebook\.com|fb\.watch|threads\.net|threads\.com|youtube\.com|youtu\.be)$/.test(host)||host.endsWith(".facebook.com"))
+if(/(^|\.)tiktok\.com$/.test(host))eps.push("https://www.tiktok.com/oembed?url="+encodeURIComponent(url));
+if(/(^|\.)(x|twitter)\.com$/.test(host))eps.push("https://publish.twitter.com/oembed?url="+encodeURIComponent(url));
 eps.push("https://noembed.com/embed?url="+encodeURIComponent(url));
 if(!eps.length)throw new Error("none");
-const j=await Promise.any(eps.map(e=>fetchJson(e,5000)));
+const j=await Promise.any(eps.map(e=>fetchJson(e,8000)));
 const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||"")};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
@@ -567,26 +580,27 @@ metaCacheMem[url]=meta;
 try{localStorage.setItem("lc_meta_"+url,JSON.stringify({at:Date.now(),meta:meta}))}catch(e){}
 }
 function preloadThumb(imageUrl){if(imageUrl){try{const im=new Image();im.src=imageUrl}catch(e){}}}
-async function fetchMeta(url){
+const fetchMetaInflight={};
+function fetchMeta(url){if(fetchMetaInflight[url])return fetchMetaInflight[url];const pr=fetchMetaCore(url).finally(()=>{delete fetchMetaInflight[url]});fetchMetaInflight[url]=pr;return pr}
+async function fetchMetaCore(url){
 const cached=metaCacheGet(url);
 if(cached&&cached.title&&cached.image){preloadThumb(cached.image);return {title:cached.title,image:cached.image}}
 const meta={title:(cached&&cached.title)||"",image:cleanMetaImage(cached&&cached.image)};
 const yt=youtubeId(url);if(yt)meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
-const jobs=[metaDirect(url),metaMicrolink(url,false),metaOembed(url)];
-/* Social pages: race prerender=true too — IG/Threads/FB sometimes only
-   expose og:image after rendering (stories/reels especially). */
-if(/(instagram\.com|threads\.(com|net)|facebook\.com|fb\.watch|x\.com|twitter\.com)/.test(domainOf(url)))jobs.push(metaMicrolink(url,true));
+const merge=m=>{if(!meta.title&&m.title)meta.title=m.title;
+if(!meta.image&&m.image&&!isAvatarImage(m.image)){meta.image=m.image;preloadThumb(meta.image)}};
+/* Primary path (original v3 behavior): single Microlink call first, and
+   saving waits for it — thumbnail + title ready immediately on save. */
+try{merge(await metaMicrolink(url))}catch(e){}
+if(!(meta.title&&meta.image)){
+/* Fallbacks only if Microlink failed/empty: direct og, oEmbed, proxies. */
+const jobs=[metaDirect(url),metaOembed(url),metaProxy(url,0),metaProxy(url,1),metaProxy(url,2)];
 await new Promise(done=>{
 let pending=jobs.length;
 const check=()=>{if((meta.title&&meta.image)||pending<=0)done()};
-jobs.forEach(job=>job.then(m=>{
-if(!meta.title&&m.title)meta.title=m.title;
-if(!meta.image&&m.image&&!isAvatarImage(m.image)){meta.image=m.image;preloadThumb(meta.image)}
-pending--;check();
-}).catch(()=>{pending--;check()}));
-/* No overall cap: Microlink can take ~9s+ for Threads/IG share links;
-   a short cap here discarded its late result when faster paths were empty. */
+jobs.forEach(job=>job.then(m=>{merge(m);pending--;check()}).catch(()=>{pending--;check()}));
 });
+}
 if(!meta.image){
 try{const shot=await metaScreenshot(url);if(shot.image){meta.image=shot.image;preloadThumb(meta.image)}if(!meta.title&&shot.title)meta.title=shot.title}catch(e){}
 }
@@ -627,19 +641,19 @@ backfilling=true;
 try{
 do{
 backfillAgain=false;
-const queue=records.slice().filter(r=>needsMeta(r)&&(metaSessionTries[r.id]||0)<3);
+const queue=records.slice().filter(r=>needsMeta(r)&&(metaSessionTries[r.id]||0)<10);
 queue.forEach(r=>metaLoading.add(r.id));
 if(queue.length)render(true);
 let idx=0;
 async function worker(){
 while(idx<queue.length){
 const r=queue[idx++];
-while(needsMeta(r)&&(metaSessionTries[r.id]||0)<3){
+while(needsMeta(r)&&(metaSessionTries[r.id]||0)<10){
 metaSessionTries[r.id]=(metaSessionTries[r.id]||0)+1;
 metaLoading.add(r.id);render(true);
 try{const meta=await fetchMeta(r.url);await applyMeta(r,meta)}catch(e){}
-if(needsMeta(r)&&(metaSessionTries[r.id]||0)<3)
-await new Promise(res=>setTimeout(res,metaSessionTries[r.id]===1?2000:5000));
+if(needsMeta(r)&&(metaSessionTries[r.id]||0)<10)
+await new Promise(res=>setTimeout(res,metaSessionTries[r.id]===1?2000:metaSessionTries[r.id]===2?5000:30000));
 }
 metaLoading.delete(r.id);
 delete r.metaTriedAt;saveRecords();
