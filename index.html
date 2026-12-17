@@ -15,7 +15,6 @@
 <link rel="preconnect" href="https://scontent.cdninstagram.com" crossorigin>
 <link rel="preconnect" href="https://pbs.twimg.com" crossorigin>
 <link rel="preconnect" href="https://i.ytimg.com" crossorigin>
-<link rel="preconnect" href="https://images.weserv.nl" crossorigin>
 <link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
 <link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
 <link rel="dns-prefetch" href="https://tessdata.projectnaptha.com">
@@ -269,7 +268,7 @@ return{icon:LINK_SVG,name:h}}
 function platformRowHTML(url){const pf=platformOf(url);if(!pf)return "";
 return '<div class="cardDomain">'+pf.icon+"<span>"+esc(pf.name)+"</span></div>"}
 /* Guaranteed thumbnail: platform-colored canvas placeholder with icon+name,
-   used when every fetch/screenshot route fails (incl. private/login pages),
+   used when the simple fetch fails (incl. private/login pages),
    so a card always shows an image, never a blank/tag-char color block. */
 const placeholderCache={};
 function placeholderThumb(url){
@@ -450,9 +449,8 @@ if(key)src=await blobURL(key);
 if(!src&&r.thumbUrl)src=r.thumbUrl;
 if(src&&slot.isConnected){
 const img=document.createElement("img");img.className="thumb";img.alt="";img.referrerPolicy="no-referrer";
-let triedOriginal=false;
-img.onerror=()=>{if(r.thumbUrl&&src===r.thumbUrl&&!triedOriginal){triedOriginal=true;img.src=r.thumbUrl;return}if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords();backfillMeta()}if(slot.isConnected&&img.isConnected)slot.innerHTML='<img class="thumb" alt="" src="'+placeholderThumb(r.url)+'">'};
-img.src=(r.thumbUrl&&src===r.thumbUrl)?weservThumb(src):src;slot.innerHTML="";slot.appendChild(img);
+img.onerror=()=>{if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords()}if(slot.isConnected&&img.isConnected)slot.innerHTML='<img class="thumb" alt="" src="'+placeholderThumb(r.url)+'">'};
+img.src=src;slot.innerHTML="";slot.appendChild(img);
 }
 }}
 function renderNav(){
@@ -665,140 +663,21 @@ function fetchJson(url,ms,signal){const ctl=new AbortController();const to=setTi
 const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onAbort,{once:true})}
 const done=()=>{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)};
 return fetch(url,{signal:ctl.signal}).then(r=>{done();if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{done();throw e})}
-function parseMetaHtml(html,url){
-const doc=new DOMParser().parseFromString(html,"text/html");
-const og=q=>{const el=doc.querySelector('meta[property="'+q+'"],meta[name="'+q+'"]');return el?el.getAttribute("content")||"":""};
-const title=og("og:title")||og("twitter:title")||(doc.title||"").trim();
-/* Content-image extraction: collect every plausible image in the page,
-   score it, and keep the best post/content image — never avatar/logo/icon. */
-const cands=[];
-const abs=u=>{try{return new URL(String(u).replace(/&amp;/g,"&"),url).href}catch(e){return ""}};
-const add=(u,score,w,h)=>{
-u=abs(u);if(!u||isAvatarImage(u)||isSmallIconImage(u))return;
-w=+w||0;h=+h||0;
-if(w&&h&&w<200&&h<200)return;
-if(w&&!h&&w<100)return;
-let sc=score;
-if(/scontent|cdninstagram|pbs\.twimg|fbcdn|tiktokcdn|ytimg|i\.ytimg/i.test(u))sc+=120; /* post media CDN */
-if(/\/(media|photos?|images?|uploads?|content|post|article|hero|cover)\//i.test(u))sc+=25;
-if(/profile|avatar|logo|icon|sprite|placeholder|emoji|badge/i.test(u))sc-=200;
-const area=w*h;if(area)sc+=Math.min(60,Math.log10(area)*10);
-if(w>=600||h>=600)sc+=20;if(w&&h&&Math.max(w,h)/Math.min(w,h)>4)sc-=25;
-const dim=u.match(/(?:^|[._\/-])(\d{2,4})x(\d{2,4})(?=[._\/?#]|$)/i);
-if(dim)sc+=Math.min(50,(+dim[1]*+dim[2])/20000);
-if(/original|large|1080|1440|2048|maxres/i.test(u))sc+=18;
-if(/thumb|thumbnail|small|tiny|preview_?small/i.test(u))sc-=18;
-const prev=cands.find(c=>c.url===u);
-if(prev){if(sc>prev.score)prev.score=sc}else cands.push({url:u,score:sc});
-};
-const metas=q=>[...doc.querySelectorAll(q)].map(el=>el.getAttribute("content")||"").filter(Boolean);
-const ogW=+og("og:image:width")||0,ogH=+og("og:image:height")||0;
-metas('meta[property="og:image"],meta[property="og:image:secure_url"],meta[property="og:image:url"]').forEach(u=>add(u,90,ogW,ogH));
-metas('meta[name="twitter:image"],meta[property="twitter:image"],meta[name="twitter:image:src"]').forEach(u=>add(u,88));
-metas('meta[itemprop="image"],meta[itemprop="thumbnailUrl"],meta[name="thumbnail"],meta[property="article:image"]').forEach(u=>add(u,70));
-[...doc.querySelectorAll('link[rel="image_src"]')].forEach(el=>add(el.getAttribute("href"),75));
-/* JSON-LD: image / thumbnailUrl / primaryImageOfPage / associatedMedia, nested */
-const ldWalk=(o,depth)=>{
-if(!o||depth>6)return;
-if(Array.isArray(o)){o.forEach(x=>ldWalk(x,depth+1));return}
-if(typeof o!=="object")return;
-for(const k of ["image","thumbnailUrl","primaryImageOfPage","associatedMedia","contentUrl","url"]){
-const v=o[k];
-if(typeof v==="string"&&/\.(jpe?g|png|webp|gif|avif)(\?|#|$)|scontent|cdninstagram|pbs\.twimg|fbcdn/i.test(v))add(v,k==="image"?85:65,o.width,o.height);
-else if(v&&typeof v==="object")ldWalk(v,depth+1);
-}
-for(const k of Object.keys(o)){if(!["image","thumbnailUrl","primaryImageOfPage","associatedMedia"].includes(k))ldWalk(o[k],depth+1)}
-};
-[...doc.querySelectorAll('script[type="application/ld+json"]')].forEach(el=>{try{ldWalk(JSON.parse(el.textContent),0)}catch(e){}});
-/* srcset: take the largest candidate */
-const srcsetBest=ss=>{
-let best="",bestW=0;
-for(const part of String(ss||"").split(",")){
-const bits=part.trim().split(/\s+/);if(!bits[0])continue;
-const d=bits[1]||"";const w=d.endsWith("w")?parseInt(d,10):(d.endsWith("x")?parseFloat(d)*400:0);
-if(w>=bestW){bestW=w;best=bits[0]}
-}
-return {url:best,w:bestW};
-};
-[...doc.querySelectorAll("img")].forEach(im=>{
-const w=+im.getAttribute("width")||0,h=+im.getAttribute("height")||0;
-const alt=(im.getAttribute("alt")||"")+" "+(im.getAttribute("class")||"");
-const bonus=/avatar|profile|logo|icon/i.test(alt)?-200:0;
-for(const attr of ["src","data-src","data-original","data-lazy-src","data-url"]){
-const v=im.getAttribute(attr);if(v)add(v,55+bonus,w,h);
-}
-for(const attr of ["srcset","data-srcset"]){
-const b=srcsetBest(im.getAttribute(attr));if(b.url)add(b.url,60+bonus,b.w||w,h);
-}
-});
-[...doc.querySelectorAll("picture source[srcset],source[srcset]")].forEach(el=>{
-const b=srcsetBest(el.getAttribute("srcset"));if(b.url)add(b.url,60,b.w,0);
-});
-[...doc.querySelectorAll("video[poster]")].forEach(el=>add(el.getAttribute("poster"),80));
-/* Raw page source: post-media CDN URLs embedded in JSON/scripts */
-const raw=String(html||"").replace(/\\u0026/g,"&").replace(/\\\//g,"/");
-const cdnRe=/https?:\/\/[^\s"'<>\\]+?(?:scontent[^\s"'<>\\]*|cdninstagram[^\s"'<>\\]*|pbs\.twimg\.com\/media\/[^\s"'<>\\]*|fbcdn[^\s"'<>\\]*|tiktokcdn[^\s"'<>\\]*)/gi;
-for(const m of raw.matchAll(cdnRe))add(m[0].replace(/&amp;/g,"&"),100);
-/* Like an image-grabber shortcut: harvest EVERY candidate, then score.
-   Any element attribute, inline background, JSON string, or raw image URL
-   in the source is a candidate; avatar/logo/icon/small ones are rejected
-   inside add(). */
-const imgLike=v=>typeof v==="string"&&(/\.(jpe?g|png|webp|gif|avif)(\?|#|$)/i.test(v)||/scontent|cdninstagram|pbs\.twimg|fbcdn|tiktokcdn|ytimg/i.test(v));
-[...doc.querySelectorAll("*")].forEach(el=>{
-for(const at of el.attributes||[]){
-const v=at.value||"";
-if(imgLike(v)&&!/^(class|id|alt|title)$/i.test(at.name))add(v,/poster|data-(src|original|lazy|image|thumb)/i.test(at.name)?68:48);
-const bg=v.match(/url\((['"]?)([^'")]+)\1\)/i);if(bg)add(bg[2],58);
-const ss=at.name.includes("srcset")?v:"";
-if(ss)for(const part of ss.split(",")){const bits=part.trim().split(/\s+/);if(bits[0])add(bits[0],62,bits[1]&&bits[1].endsWith("w")?parseInt(bits[1],10):0,0)}
-}});
-[...doc.querySelectorAll('link[rel="preload"][as="image"],link[rel="image_src"]')].forEach(el=>add(el.getAttribute("href"),78));
-[...doc.querySelectorAll("video source[src],video[src]")].forEach(el=>add(el.getAttribute("poster")||"",80));
-const rawAll=String(html||"").replace(/\\u0026/g,"&").replace(/\\\//g,"/").replace(/&amp;/g,"&");
-for(const m of rawAll.matchAll(/https?:\/\/[^\s"'<>\\]+?\.(?:jpe?g|png|webp|gif|avif)(?:\?[^\s"'<>\\]*)?/gi))add(m[0],52);
-cands.sort((a,b)=>b.score-a.score);
-const top=cands.slice(0,8);
-const meta={title:title,image:top.length?top[0].url:"",imageScore:top.length?top[0].score:0,candidates:top};
-if(!meta.title&&!meta.image)throw new Error("empty");
-return meta;
-}
-async function fetchText(u,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||8000);
-const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onAbort,{once:true})}
-try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error("bad");return await res.text()}finally{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)}}
-async function metaDirect(url,signal){return parseMetaHtml(await fetchText(url,5000,signal),url)}
-/* CORS proxies: Microlink free tier is rate-limited per IP and Lin's phone
-   may be throttled after many tests; these fetch the page server-side so
-   og:title/og:image can be parsed even when direct fetch is CORS-blocked. */
-async function metaProxy(url,which,signal){
-const enc=encodeURIComponent(url);
-const eps=["https://api.allorigins.win/raw?url="+enc,
-"https://corsproxy.io/?url="+enc,
-"https://api.codetabs.com/v1/proxy?quest="+enc,
-"https://api.cors.lol/?url="+enc,
-"https://cors.eu.org/"+url];
-return parseMetaHtml(await fetchText(eps[which],10000,signal),url);
-}
 async function metaMicrolink(url,signal){
-/* Original working call: minimal params only (just url). Extra params and
-   dual prerender races may trigger Microlink rate-limit / empty results. */
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url),20000,signal);
+/* v48: restored early working call — Microlink only, minimal params
+   (just url, no extra params, no competing fallback races). */
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url),5000,signal);
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
-/* Post/content image only — never avatar/logo; screenshot is the fallback. */
+/* Post/content image only — never avatar/logo. */
 const imW=(d.image&&d.image.width)||0,imH=(d.image&&d.image.height)||0;
 const meta={title:d.title?String(d.title).trim():"",image:(imW&&imH&&imW<200&&imH<200)?"":cleanMetaImage(imgOf(d.image)),imageScore:150};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
 async function metaOembed(url,signal){
-const host=(()=>{try{return new URL(url).hostname.replace(/^www\./,"")}catch(e){return ""}})();
-const eps=[];
-if(youtubeId(url))eps.push("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(url));
-if(/(^|\.)tiktok\.com$/.test(host))eps.push("https://www.tiktok.com/oembed?url="+encodeURIComponent(url));
-if(/(^|\.)(x|twitter)\.com$/.test(host))eps.push("https://publish.twitter.com/oembed?url="+encodeURIComponent(url));
-eps.push("https://noembed.com/embed?url="+encodeURIComponent(url));
-if(!eps.length)throw new Error("none");
-const j=await Promise.any(eps.map(e=>fetchJson(e,8000,signal)));
+/* YouTube title only; thumbnail comes from the video id directly. */
+const j=await fetchJson("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(url),5000,signal);
 const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||""),imageScore:170};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
@@ -810,97 +689,11 @@ const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumb
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
-async function metaAllOriginsGet(url,signal){
-const j=await fetchJson("https://api.allorigins.win/get?url="+encodeURIComponent(url),12000,signal);
-if(!j||!j.contents)throw new Error("empty");
-return parseMetaHtml(j.contents,url);
-}
-function socialEmbedUrls(url){
-const out=[];let u;try{u=new URL(url)}catch(e){return out}
-const host=u.hostname.replace(/^www\./,"");
-if(host.includes("instagram")){
-const m=u.pathname.match(/^\/(p|reel|reels|tv)\/([\w-]+)/);
-if(m)out.push("https://www.instagram.com/"+m[1]+"/"+m[2]+"/embed/");
-out.push(url+(url.includes("?")?"&":"?")+"__a=1&__d=dis");
-}
-if(host.includes("threads")){
-out.push(url+(url.includes("?")?"&":"?")+"__a=1");
-const m=u.pathname.match(/^\/@([\w.]+)\/post\/([\w-]+)/);
-if(m)out.push("https://www.threads.net/@"+m[1]+"/post/"+m[2]+"/embed");
-}
-return out;
-}
-function cleanedUrl(url){
-try{const u=new URL(url);
-for(const k of [...u.searchParams.keys()])if(/^(utm_|igsh|fbclid|gclid|si$|feature$|share_|_r$|_t$|is_from_webapp|sender_device)/i.test(k))u.searchParams.delete(k);
-return u.href}catch(e){return url}}
-function urlVariants(url){
-const out=[];const push=v=>{if(v&&v!==url&&!out.includes(v))out.push(v)};
-let u;try{u=new URL(url)}catch(e){return out}
-const host=u.hostname.replace(/^www\./,"");
-push(cleanedUrl(url));
-const noq=new URL(url);noq.search="";noq.hash="";
-if(!youtubeId(url)){push(noq.href);push(noq.href+"?output=1")}
-if(host.includes("instagram")){
-const m=u.pathname.match(/^\/(p|reel|reels|tv)\/([\w-]+)/);
-if(m){push("https://www.instagram.com/"+m[1]+"/"+m[2]+"/embed/captioned/");push("https://www.instagram.com/"+m[1]+"/"+m[2]+"/embed/")}}
-if(host.includes("threads")){
-push("https://www.threads.net"+u.pathname);
-const m=u.pathname.match(/^\/@([\w.]+)\/post\/([\w-]+)/);
-if(m){push("https://www.threads.net/@"+m[1]+"/post/"+m[2]+"/embed");push("https://www.threads.com/@"+m[1]+"/post/"+m[2]+"/embed")}
-else push(noq.href.replace(/\/$/,"")+"/embed");}
-if(host.includes("facebook")||host==="fb.watch"){
-push("https://mbasic.facebook.com"+u.pathname+(cleanedUrl(url).split("?")[1]?"?"+cleanedUrl(url).split("?")[1]:""));
-push("https://m.facebook.com"+u.pathname+(cleanedUrl(url).split("?")[1]?"?"+cleanedUrl(url).split("?")[1]:""));}
-if(host.includes("tiktok")||host.includes("douyin"))push(noq.href);
-return out.slice(0,6);
-}
-function directImageVariants(url){
-const out=[];let u;try{u=new URL(url)}catch(e){return out}
-const host=u.hostname.replace(/^www\./,"");
-const yt=youtubeId(url);
-if(yt){out.push({url:"https://i.ytimg.com/vi/"+yt+"/maxresdefault.jpg",score:190});
-out.push({url:"https://i.ytimg.com/vi/"+yt+"/sddefault.jpg",score:175});
-out.push({url:"https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg",score:160});}
-if(host.includes("instagram")){
-const m=u.pathname.match(/^\/(p|reel|reels|tv)\/([\w-]+)/);
-if(m){out.push({url:"https://www.instagram.com/"+m[1]+"/"+m[2]+"/media/?size=l",score:185});
-out.push({url:"https://www.instagram.com/"+m[1]+"/"+m[2]+"/media/?size=m",score:165});}}
-return out;
-}
-async function metaDirectImage(url,signal){
-for(const c of directImageVariants(url)){
-if(signal&&signal.aborted)break;
-if(await validateImageUrl(c.url,6000,signal))return {title:"",image:c.url,imageScore:c.score};
-const w=weservThumb(c.url);
-if(w!==c.url&&await validateImageUrl(w,6000,signal))return {title:"",image:c.url,imageScore:c.score-5};
-}
-throw new Error("none");
-}
-async function metaVariantPages(url,signal){
-const variants=urlVariants(url);
-if(!variants.length)throw new Error("none");
-const jobs=[];
-for(const v of variants.slice(0,4)){jobs.push(metaProxy(v,0,signal));jobs.push(metaProxy(v,2,signal))}
-const cl=cleanedUrl(url);if(cl!==url)jobs.push(metaMicrolink(cl,signal));
-return Promise.any(jobs);
-}
-async function metaSocialEmbed(url,signal){
-const variants=socialEmbedUrls(url);
-if(!variants.length)throw new Error("none");
-const jobs=[];
-for(const v of variants){jobs.push(metaProxy(v,0,signal));jobs.push(metaProxy(v,2,signal))}
-return Promise.any(jobs);
-}
 async function metaXSyndication(url,signal){
 const m=String(url).match(/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/);
 if(!m)throw new Error("none");
 const api="https://cdn.syndication.twimg.com/tweet-result?id="+m[1]+"&lang=en&token=x";
-let j=null;
-try{j=await fetchJson(api,8000,signal)}catch(e){if(signal&&signal.aborted)throw e;
-const txt=await fetchText("https://api.allorigins.win/raw?url="+encodeURIComponent(api),10000,signal);
-j=JSON.parse(txt);
-}
+const j=await fetchJson(api,5000,signal);
 const media=(j&&j.mediaDetails&&j.mediaDetails[0])||null;
 const photo=(j&&j.photos&&j.photos[0])||null;
 const video=(j&&j.video&&j.video.poster)||"";
@@ -908,42 +701,6 @@ const image=cleanMetaImage((media&&media.media_url_https)||(photo&&photo.url)||v
 const title=j&&j.text?String(j.text).replace(/https?:\/\/\S+/g,"").trim().slice(0,120):"";
 if(!title&&!image)throw new Error("empty");
 return {title:title,image:image,imageScore:180};
-}
-function microlinkEmbedImage(url){
-return "https://api.microlink.io/?url="+encodeURIComponent(url)+"&meta=false&embed=image.url";
-}
-function validateImageDetailed(src,ms,signal){
-return new Promise(res=>{
-const im=new Image();let done=false;
-const finish=v=>{if(!done){done=true;if(signal)signal.removeEventListener("abort",onAbort);res(v)}};
-const onAbort=()=>{try{im.src=""}catch(e){}finish("timeout")};
-if(signal){if(signal.aborted)return finish("timeout");signal.addEventListener("abort",onAbort,{once:true})}
-im.onload=()=>finish(Math.max(im.naturalWidth,im.naturalHeight)>=200?"ok":"fail");
-im.onerror=()=>finish("fail");
-setTimeout(()=>finish("timeout"),ms||8000);
-im.referrerPolicy="no-referrer";im.src=src;
-});
-}
-function validateImageUrl(src,ms,signal){
-return new Promise(res=>{
-const im=new Image();let done=false;
-const finish=v=>{if(!done){done=true;if(signal)signal.removeEventListener("abort",onAbort);res(v)}};
-const onAbort=()=>{try{im.src=""}catch(e){}finish(false)};
-if(signal){if(signal.aborted)return finish(false);signal.addEventListener("abort",onAbort,{once:true})}
-im.onload=()=>finish(Math.max(im.naturalWidth,im.naturalHeight)>=200);
-im.onerror=()=>finish(false);
-setTimeout(()=>finish(false),ms||8000);
-im.referrerPolicy="no-referrer";im.src=src;
-});
-}
-async function metaScreenshot(url,signal,ms){
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=true&audio=false&video=false&iframe=false&palette=false&viewport.width=640&viewport.height=480&screenshot.type=jpeg",ms||14000,signal);
-const d=(j&&j.data)||{};
-const shot=d.screenshot?(typeof d.screenshot==="string"?d.screenshot:(d.screenshot.url||"")):"";
-const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
-const img=shot||cleanMetaImage(imgOf(d.image));
-if(!img)throw new Error("empty");
-return {title:d.title?String(d.title).trim():"",image:img,imageScore:20};
 }
 const metaCacheMem={};
 function metaCachePurgeEmpty(){
@@ -964,8 +721,7 @@ if(!meta||!meta.title||!meta.image||isAvatarImage(meta.image))return;
 metaCacheMem[url]=meta;
 try{localStorage.setItem("lc_meta_"+url,JSON.stringify({at:Date.now(),meta:meta}))}catch(e){}
 }
-function weservThumb(u){if(!u||!/^https?:\/\//.test(u)||u.includes("i.ytimg.com")||u.includes("images.weserv.nl"))return u;return "https://images.weserv.nl/?url="+encodeURIComponent(u.replace(/^https?:\/\//,""))+"&w=320&output=jpg"}
-function preloadThumb(imageUrl){if(imageUrl){try{const im=new Image();im.referrerPolicy="no-referrer";im.src=weservThumb(imageUrl)}catch(e){}}}
+function preloadThumb(imageUrl){if(imageUrl){try{const im=new Image();im.referrerPolicy="no-referrer";im.src=imageUrl}catch(e){}}}
 /* v47: save first, then background recognition gets ONE 5-second window
    per record (link meta and/or photo/file OCR combined). When the window
    ends, fetches are aborted, the record is marked recogDone (persisted),
@@ -989,77 +745,30 @@ async function fetchMetaCore(url,force,budgetMs){
 const budget=Math.max(0,Math.min(RECOG_BUDGET_MS,budgetMs==null?RECOG_BUDGET_MS:budgetMs));
 if(budget<=0)return {title:"",image:""};
 const ctl=new AbortController();const signal=ctl.signal;
-const deadline=Date.now()+budget;const left=()=>Math.max(0,deadline-Date.now());
 const killTimer=setTimeout(()=>ctl.abort(),budget);
 try{
 const cached=force?null:metaCacheGet(url);
 if(cached&&cached.title&&cached.image){preloadThumb(cached.image);return {title:cached.title,image:cached.image}}
 const meta={title:(cached&&cached.title)||"",image:cleanMetaImage(cached&&cached.image),imageScore:(cached&&cached.imageScore)||0};
 const yt=youtubeId(url);if(yt&&!meta.image){meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";meta.imageScore=160}
-const candPool=[];
-const poolAdd=(u,sc)=>{if(!u||isAvatarImage(u)||isSmallIconImage(u))return;
-const prev=candPool.find(c=>c.url===u);if(prev){if(sc>prev.score)prev.score=sc}else candPool.push({url:u,score:sc||0})};
-if(meta.image)poolAdd(meta.image,meta.imageScore);
-const merge=m=>{if(!m)return;if(!meta.title&&m.title)meta.title=m.title;
-if(Array.isArray(m.candidates))m.candidates.forEach(c=>poolAdd(c.url,c.score));
-if(m.image)poolAdd(m.image,m.imageScore||100);
-candPool.sort((a,b)=>b.score-a.score);
-const best=candPool[0];
-if(best&&best.url!==meta.image&&best.score>=(meta.imageScore||0)){meta.image=best.url;meta.imageScore=best.score;preloadThumb(meta.image)}};
-/* Platform-fastest source first; fallbacks only if primary settles
-   incomplete or takes >3s (avoids hammering rate-limited services). */
+/* v48: ONE simple source per platform, like the early working version.
+   IG/Threads/FB/general: Microlink only (just ?url=). YouTube: id thumb
+   + oEmbed title. TikTok: oEmbed. X: syndication. No proxies, no
+   screenshot/embed/proxy races — failure keeps the platform placeholder.
+   Still bounded by the save-first 5s background window (signal). */
 const host=domainOf(url);
-let primaryKind="microlink",primary;
-if(yt){primaryKind="oembed";primary=[metaOembed(url,signal)]}
-else if(/(^|\.)tiktok\.com$/.test(host)||host.includes("douyin")){primaryKind="tiktok";primary=[metaTikTokOembed(url,signal)]}
-else if(/(^|\.)(x|twitter)\.com$/.test(host)){primaryKind="x";primary=[metaXSyndication(url,signal)]}
-else{primary=[metaMicrolink(url,signal)]} /* IG/Threads/FB/others: Microlink first */
-if(directImageVariants(url).length)primary.push(metaDirectImage(url,signal));
-const fallbackFns=[];
-if(primaryKind!=="microlink")fallbackFns.push(()=>metaMicrolink(url,signal));
-fallbackFns.push(()=>metaDirect(url,signal));
-if(primaryKind!=="oembed"&&primaryKind!=="tiktok")fallbackFns.push(()=>metaOembed(url,signal));
-fallbackFns.push(()=>metaProxy(url,0,signal),()=>metaProxy(url,1,signal),()=>metaProxy(url,2,signal),()=>metaProxy(url,3,signal),()=>metaProxy(url,4,signal),()=>metaAllOriginsGet(url,signal),()=>metaSocialEmbed(url,signal),()=>metaVariantPages(url,signal));
-if(primaryKind!=="x")fallbackFns.push(()=>metaXSyndication(url,signal));
-await new Promise(done=>{
-let pending=0,finished=false,fbStarted=false;
-const strongAt=directImageVariants(url).length?185:150;
-const check=()=>{if(!finished&&(((meta.title&&meta.image&&(meta.imageScore||0)>=strongAt))||(fbStarted&&pending<=0))){finished=true;done()}};
-const startFallback=()=>{if(fbStarted||finished)return;fbStarted=true;
-fallbackFns.forEach(fn=>{pending++;let job;try{job=fn()}catch(e){job=Promise.reject(e)}job.then(m=>{merge(m);pending--;check()}).catch(()=>{pending--;check()})});check()};
-primary.forEach(job=>{pending++;job.then(m=>{merge(m);pending--;if(meta.title&&meta.image&&(meta.imageScore||0)>=strongAt)check();else if(pending<=0)startFallback();else check()}).catch(()=>{pending--;if(pending<=0)startFallback();else check()})});
-setTimeout(startFallback,Math.min(1200,Math.max(300,budget/4)));
-/* Reserve the tail of the 5s window for image validation / screenshot. */
-setTimeout(()=>{if(!finished){finished=true;done()}},Math.max(600,budget-1500));
-check();
-});
-if(meta.image&&candPool.length>1){
-/* Best candidate may be a dead/blocked URL: verify (via weserv, which
-   also bypasses hotlink blocks); on failure walk down the pool. A slow
-   load is not proof of failure, so timeout keeps the current image. */
-const verdict=await validateImageDetailed(weservThumb(meta.image),Math.min(900,left()),signal);
-if(verdict==="fail"){
-for(const c of candPool.slice(1,5)){
-if(left()<=150)break;
-if(await validateImageUrl(weservThumb(c.url),Math.min(700,left()),signal)){meta.image=c.url;meta.imageScore=c.score;preloadThumb(c.url);break}
-if(c===candPool[Math.min(4,candPool.length-1)])meta.image="";
-}}
+try{
+let m=null;
+if(yt)m=await metaOembed(url,signal);
+else if(/(^|\.)tiktok\.com$/.test(host)||host.includes("douyin"))m=await metaTikTokOembed(url,signal);
+else if(/(^|\.)(x|twitter)\.com$/.test(host))m=await metaXSyndication(url,signal);
+else m=await metaMicrolink(url,signal);
+if(m){
+if(!meta.title&&m.title)meta.title=m.title;
+if(m.image&&!yt){meta.image=m.image;meta.imageScore=m.imageScore||150}
 }
-if(!meta.image&&left()>250){
-/* Microlink embed returns the post image directly as an image response. */
-const embed=microlinkEmbedImage(url);
-if(await validateImageUrl(embed,left(),signal)){meta.image=embed;preloadThumb(embed)}
-}
-if(!meta.image&&left()>250){
-try{const shot=await metaScreenshot(url,signal,left());if(shot.image){meta.image=shot.image;preloadThumb(meta.image)}if(!meta.title&&shot.title)meta.title=shot.title}catch(e){}
-}
-if(!meta.image&&left()>250){
-/* Public screenshot services (no credentials; private/login pages show
-   their login screen here; canvas placeholder covers total failure). */
-const shots=["https://image.thum.io/get/width/640/crop/480/noanimate/"+url,
-"https://s.wordpress.com/mshots/v1/"+encodeURIComponent(url)+"?w=640"];
-for(const src of shots){if(left()<=150)break;if(await validateImageUrl(src,left(),signal)){meta.image=src;preloadThumb(src);break}}
-}
+}catch(e){/* fail/timeout: keep cache/YouTube thumb, else placeholder */}
+if(meta.image)preloadThumb(meta.image);
 metaCacheSet(url,meta);
 return meta;
 }finally{clearTimeout(killTimer);ctl.abort()}
@@ -1071,7 +780,7 @@ const budget=budgetMs==null?RECOG_BUDGET_MS:budgetMs;
 if(budget<=150)return; /* window over: keep remote thumbUrl, stop here */
 const thumbStartedAt=Date.now();const thumbLeft=()=>budget-(Date.now()-thumbStartedAt);
 try{const fetchImg=async u=>{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),Math.max(0,thumbLeft()));try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error("bad");const b=await res.blob();if(!b.type.startsWith("image/"))throw new Error("bad");return b}finally{clearTimeout(to)}};
-let blob;try{blob=await fetchImg(weservThumb(imageUrl))}catch(e){if(thumbLeft()<=150)throw e;blob=await fetchImg(imageUrl)}
+const blob=await fetchImg(imageUrl);
 const key="thumb_"+r.id;await blobPut(key,blob,"");const cur=recordById(r.id)||r;cur.thumbId=key;cur.thumbUrl="";cur.thumbSrc=imageUrl;saveRecords()}
 catch(e){const cur=recordById(r.id)||r;if(!cur.thumbId){cur.thumbUrl=imageUrl;cur.thumbSrc=imageUrl;saveRecords()}}
 }
@@ -1574,6 +1283,15 @@ if(isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc)){r.thumbUrl="";r.thumbSu
 try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];migrated=true}
 if(r.thumbId&&!r.thumbSrc&&!(r.attType&&r.attType.startsWith("image/")&&r.attId)&&/(instagram\.com|threads\.(com|net)|facebook\.com|fb\.watch|x\.com|twitter\.com)/.test(domainOf(r.url))){r.thumbSuspect=true;migrated=true}}
 if(migrated)saveRecords();
+/* v48 one-time: records that failed under the competing-fallback versions
+   (marked recogDone) get ONE more 5s attempt with the restored simple
+   fetch; after that recogDone stops them again as before. */
+try{if(!localStorage.getItem("lc_v48_simple_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
+localStorage.setItem("lc_v48_simple_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
 render();
 backfillMeta();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")backfillMeta()});
