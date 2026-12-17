@@ -285,14 +285,33 @@ function sorted(list){return list.slice().sort((a,b)=>(b.savedDate||"").localeCo
 function domainOf(url){try{return new URL(url).hostname.replace(/^www\./,"")}catch(e){return ""}}
 function timeOf(r){if(!r.createdAt)return t("dateFmt")(r.savedDate||"");try{return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(r.createdAt))}catch(e){return t("dateFmt")(r.savedDate||"")}}
 const metaLoading=new Set();
+function siteName(url){const h=domainOf(url);if(!h)return "";
+if(h.includes("instagram"))return "Instagram";if(h.includes("threads"))return "Threads";
+if(h.includes("youtube")||h==="youtu.be")return "YouTube";if(h.includes("facebook")||h==="fb.watch")return "Facebook";
+if(h==="x.com"||h.includes("twitter"))return "X";if(h.includes("tiktok"))return "TikTok";
+const base=h.split(".")[0];return base?base.charAt(0).toUpperCase()+base.slice(1):h}
+function isUrlTitle(r){return !r.title||r.title===r.url||r.title===domainOf(r.url)||r.title===siteName(r.url)}
+function isGarbledText(txt){const t=String(txt||"").trim();if(!t)return false;
+const toks=t.split(/\s+/);if(toks.length>=3&&toks.every(x=>x.length===1))return true;
+const compact=t.replace(/\s/g,"");if(compact.length<6)return false;
+const good=(compact.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3A-Za-z0-9]/g)||[]).length;
+return good/compact.length<0.55}
+function photoTitle(){const m={"zh-Hant":"相簿照片","ja":"写真","ko":"앨범 사진","en-US":"Album photo","en-GB":"Album photo"};
+return (m[settings.lang]||m["zh-Hant"])+" "+taipeiToday().replace(/-/g,"/")}
+function displayTitleHTML(r){
+if(r.url&&metaLoading.has(r.id)&&isUrlTitle(r))return recognizingHTML();
+if(r.url&&isUrlTitle(r))return esc(siteName(r.url));
+if((r.source==="album"||r.source==="camera")&&isGarbledText(r.title))return esc(photoTitle());
+return esc(r.title||tagName(r.tag))}
 function recognizingHTML(){return '<span class="recognizing" role="status">'+esc(t("recognizing").replace(/[…\.]+$/,""))+'<span class="dots"><i></i><i></i><i></i></span></span>'}
 function cardHTML(r){
 const srcLab=r.source&&r.source!=="manual"?'<span>'+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span>":"";
-const sub=r.note?'<div class="cardNote">'+esc(r.note)+"</div>":(r.url?'<div class="cardDomain">'+esc(domainOf(r.url))+"</div>":"");
+const noteTxt=(r.source==="album"||r.source==="camera")&&isGarbledText(r.note)?"":r.note;
+const sub=noteTxt?'<div class="cardNote">'+esc(noteTxt)+"</div>":(r.url?'<div class="cardDomain">'+esc(domainOf(r.url))+"</div>":"");
 return '<div class="cardWrap" data-wrap="'+r.id+'"><div class="cardBg"><div class="favSide">'+STAR_SVG+'</div><button class="delSide" data-delbg="'+r.id+'">'+esc(t("del"))+'</button></div>'
 +'<article class="card" data-card="'+r.id+'"><div class="cardTop">'
 +'<div class="thumbSlot" data-thumb="'+r.id+'">'+((r.url&&metaLoading.has(r.id)&&!r.thumbId&&!r.thumbUrl)?'<div class="thumbLoading">'+recognizingHTML()+'</div>':'<div class="thumbBlock" style="background:'+tagColor(r.tag)+'">'+esc((tagName(r.tag)||"?").charAt(0))+'</div>')+"</div>"
-+'<div class="cardBody"><div class="cardTitle"><i class="dot"></i><span>'+esc(r.title||r.url||tagName(r.tag))+"</span></div>"
++'<div class="cardBody"><div class="cardTitle"><i class="dot"></i><span>'+displayTitleHTML(r)+"</span></div>"
 +sub
 +'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+srcLab+"</div>"
 +"</div></div>"
@@ -496,10 +515,12 @@ if(meta.image){try{meta.image=new URL(meta.image,url).href}catch(e){}}
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
-async function metaMicrolink(url){
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=false&audio=false&video=false&iframe=false&palette=false&prerender=false",15000);
+async function metaMicrolink(url,prerender){
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=false&audio=false&video=false&iframe=false&palette=false&prerender="+(prerender?"true":"false"),15000);
 const d=(j&&j.data)||{};
-const meta={title:d.title?String(d.title).trim():"",image:d.image?(typeof d.image==="string"?d.image:(d.image.url||"")):""};
+const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
+/* IG stories etc. often expose only logo/profile image; use it before screenshot */
+const meta={title:d.title?String(d.title).trim():"",image:imgOf(d.image)||imgOf(d.logo)};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
@@ -519,7 +540,8 @@ async function metaScreenshot(url){
 const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=true&audio=false&video=false&iframe=false&palette=false",14000);
 const d=(j&&j.data)||{};
 const shot=d.screenshot?(typeof d.screenshot==="string"?d.screenshot:(d.screenshot.url||"")):"";
-const img=shot||(d.image?(typeof d.image==="string"?d.image:(d.image.url||"")):"");
+const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
+const img=shot||imgOf(d.image)||imgOf(d.logo);
 if(!img)throw new Error("empty");
 return {title:d.title?String(d.title).trim():"",image:img};
 }
@@ -548,7 +570,10 @@ const cached=metaCacheGet(url);
 if(cached&&cached.title&&cached.image){preloadThumb(cached.image);return {title:cached.title,image:cached.image}}
 const meta={title:(cached&&cached.title)||"",image:(cached&&cached.image)||""};
 const yt=youtubeId(url);if(yt)meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
-const jobs=[metaDirect(url),metaMicrolink(url),metaOembed(url)];
+const jobs=[metaDirect(url),metaMicrolink(url,false),metaOembed(url)];
+/* Social pages: race prerender=true too — IG/Threads/FB sometimes only
+   expose og:image after rendering (stories/reels especially). */
+if(/(instagram\.com|threads\.(com|net)|facebook\.com|fb\.watch)/.test(domainOf(url)))jobs.push(metaMicrolink(url,true));
 await new Promise(done=>{
 let pending=jobs.length;
 const check=()=>{if((meta.title&&meta.image)||pending<=0)done()};
@@ -573,13 +598,13 @@ const key="thumb_"+r.id;await blobPut(key,blob,"");r.thumbId=key;r.thumbUrl="";s
 catch(e){r.thumbUrl=imageUrl;saveRecords()}
 }
 function titleIsAuto(r){
-if(!r.title||r.title===r.url||r.title===domainOf(r.url))return true;
+if(!r.title||r.title===r.url||r.title===domainOf(r.url)||r.title===siteName(r.url))return true;
 return r.titleAuto===true;
 }
 function needsMeta(r){
 if(!r.url)return false;
 const hasThumb=!!(r.thumbId||r.thumbUrl||(r.attType&&r.attType.startsWith("image/")&&r.attId));
-const hasTitle=!titleIsAuto(r)||!!(r.title&&r.title!==r.url&&r.title!==domainOf(r.url));
+const hasTitle=!titleIsAuto(r)||!!(r.title&&r.title!==r.url&&r.title!==domainOf(r.url)&&r.title!==siteName(r.url));
 return !hasThumb||!hasTitle;
 }
 async function applyMeta(r,meta){
@@ -629,7 +654,7 @@ let selTag=rec?rec.tag:(pre.tag||"study");
 const root=document.getElementById("modalRoot");
 root.innerHTML='<div class="overlay" id="formOverlay"><div class="sheet"><h2>'+esc(rec?t("edit"):t("add"))+"</h2>"
 +'<div class="field"><label>'+esc(urlOptional?t("urlOpt"):t("url"))+'</label><input id="fUrl" type="url" inputmode="url" placeholder="https://…" value="'+esc(rec?rec.url||"":pre.url||"")+'"></div>'
-+'<div class="field"><label>'+esc(t("title"))+' <span id="fMetaState" style="font-weight:400;opacity:.65;font-size:12px"></span></label><input id="fTitle" placeholder="'+esc(t("titlePh"))+'" value="'+esc(rec?rec.title||"":pre.title||"")+'"></div>'
++'<div class="field"><label>'+esc(t("title"))+' <span id="fMetaState" style="font-weight:400;opacity:.65;font-size:12px"></span></label><input id="fTitle" placeholder="'+esc(t("titlePh"))+'" value="'+esc((()=>{const tv=rec?rec.title||"":pre.title||"";const uv=rec?rec.url||"":pre.url||"";return tv&&tv!==uv&&tv!==domainOf(uv)?tv:""})())+'"></div>'
 +'<div class="field"><label>'+esc(t("note"))+'</label><textarea id="fNote" rows="3">'+esc(rec?rec.note||"":pre.note||"")+"</textarea></div>"
 +'<div class="field"><label>'+esc(t("tag"))+'</label><div class="tagPick" id="fTags"></div></div>'
 +'<div class="field"><label>'+esc(t("customTag"))+'</label><input id="fCustom" placeholder="'+esc(t("customPh"))+'"></div>'
@@ -677,9 +702,19 @@ let meta={title:"",image:""};
 let pendingMeta=null;
 const needsFetch=!!(url&&(!title||title===url||!rec||rec.url!==url||!(rec.thumbId||rec.thumbUrl)));
 if(url&&prefetchMeta&&prefetchUrl===url)meta=prefetchMeta;
-if(needsFetch&&!meta.image)pendingMeta=(prefetchPromise&&prefetchUrl===url&&!prefetchMeta)?prefetchPromise:fetchMeta(url);
-if((!title||title===url)&&meta.title)title=meta.title;
-const titleAuto=!title||title===url||(meta.title&&title===meta.title);
+if(needsFetch&&!(meta.title&&meta.image))pendingMeta=(prefetchPromise&&prefetchUrl===url&&!prefetchMeta)?prefetchPromise:fetchMeta(url);
+if(pendingMeta){
+/* Like the original: keep the form open showing 辨識中 until fetch
+   completes (max ~15s), then save with thumbnail + real title. */
+const saveBtn=root.querySelector("#fSave");saveBtn.disabled=true;saveBtn.style.opacity=".6";
+if(metaState)metaState.innerHTML=recognizingHTML();
+try{const m=await Promise.race([pendingMeta,new Promise(res=>setTimeout(()=>res(null),15000))]);
+if(m){meta={title:m.title||meta.title,image:m.image||meta.image};pendingMeta=null}}catch(e){pendingMeta=null}
+saveBtn.disabled=false;saveBtn.style.opacity="";
+}
+if((!title||title===url||title===domainOf(url))&&meta.title)title=meta.title;
+if(url&&(!title||title===url||title===domainOf(url)))title=siteName(url);
+const titleAuto=!title||title===url||title===siteName(url)||(meta.title&&title===meta.title);
 let r;
 if(rec){if(rec.url!==url){await blobDel(rec.thumbId);rec.thumbId=null;rec.thumbUrl="";delete rec.metaTriedAt}Object.assign(rec,{url,title,titleAuto,note,tag,savedDate,watchDate});r=rec}
 else{r={id:uid(),url,title,titleAuto,note,tag,savedDate,watchDate,seen:false,fav:false,source:source,attId:pre.attId||null,attType:pre.attType||"",attName:pre.attName||"",thumbId:null,thumbUrl:"",createdAt:Date.now()};records.push(r)}
@@ -788,15 +823,32 @@ if(!window.Tesseract)await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js
 const result=await window.Tesseract.recognize(blob,"chi_tra+eng");
 return result.data.text||"";
 }
-function extractInfo(text){
+function cleanOcrLines(text){
+return String(text||"").split(/\n+/).map(s=>s.trim()).filter(line=>{
+if(line.length<3)return false;
+const toks=line.split(/\s+/);
+if(toks.length>=3&&toks.every(x=>x.length===1))return false; /* spaced single chars = garble */
+if((line.match(/[|~^\\#@*_=<>{}\[\]]/g)||[]).length>=2)return false;
+if(toks.length>=5&&toks.filter(x=>x.length===1).length/toks.length>0.35)return false;
+const compact=line.replace(/\s/g,"");
+const good=(compact.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3A-Za-z0-9]/g)||[]).length;
+if(good<3)return false;
+return good/compact.length>=0.6;
+})}
+function extractInfo(text,isOcr){
 const info={url:"",title:"",watchDate:"",note:""};
 const urlM=text.match(/https?:\/\/[^\s"'<>]+|(?:www\.)?[a-z0-9-]+\.[a-z]{2,}(?:\/[^\s"'<>]*)?/i);
 if(urlM)info.url=/^https?:\/\//i.test(urlM[0])?urlM[0]:"https://"+urlM[0];
 const dateM=text.match(/(20\d{2})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/);
 if(dateM)info.watchDate=dateM[1]+"-"+String(dateM[2]).padStart(2,"0")+"-"+String(dateM[3]).padStart(2,"0");
-const lines=text.split(/\n+/).map(s=>s.trim()).filter(s=>s.length>2&&!/https?:\/\//i.test(s));
+const lines=(isOcr?cleanOcrLines(text):text.split(/\n+/).map(s=>s.trim()).filter(s=>s.length>2))
+.filter(s=>!/https?:\/\//i.test(s));
 if(lines.length)info.title=lines[0].slice(0,80);
-info.note=text.trim().slice(0,500);
+if(isOcr){const joined=lines.join("\n").trim();
+const goodChars=(joined.match(/[\u3400-\u9fff\u3040-\u30ff\uac00-\ud7a3A-Za-z0-9]/g)||[]).length;
+info.note=goodChars>=8?joined.slice(0,500):"";
+if(goodChars<8){info.title="";info.note=""}}
+else info.note=text.trim().slice(0,500);
 return info;
 }
 async function handleImageBlob(blob,source,name){
@@ -804,7 +856,8 @@ const attId="att_"+uid();
 try{await blobPut(attId,blob,name||"")}catch(e){}
 busy(true,t("recognizing"));
 let info={url:"",title:"",watchDate:"",note:""};let ok=true;
-try{const text=await ocrText(blob);info=extractInfo(text);if(!text.trim())ok=false}catch(e){ok=false}
+try{const text=await ocrText(blob);info=extractInfo(text,true);if(!text.trim())ok=false}catch(e){ok=false}
+if(!info.title)info.title=photoTitle();
 busy(false);
 if(!ok)toast(t("ocrFail"));
 openForm({prefill:Object.assign(info,{source:source,attId:attId,attType:blob.type||"image/jpeg",attName:name||"",savedDate:taipeiToday()})});
