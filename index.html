@@ -483,10 +483,10 @@ render();toast(t("deleted"));
 }
 /* ---------- metadata fetch (best effort, CORS may block) ---------- */
 function youtubeId(url){const m=String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:null}
-function fetchJson(url,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||4500);
+function fetchJson(url,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||5000);
 return fetch(url,{signal:ctl.signal}).then(r=>{clearTimeout(to);if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{clearTimeout(to);throw e})}
 async function metaDirect(url){
-const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),4500);
+const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),5000);
 const res=await fetch(url,{signal:ctl.signal});clearTimeout(to);
 if(!res.ok)throw new Error("bad");
 const html=await res.text();const doc=new DOMParser().parseFromString(html,"text/html");
@@ -497,7 +497,7 @@ if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
 async function metaMicrolink(url){
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=false&audio=false&video=false&iframe=false&palette=false",6000);
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=false&audio=false&video=false&iframe=false&palette=false&prerender=false",15000);
 const d=(j&&j.data)||{};
 const meta={title:d.title?String(d.title).trim():"",image:d.image?(typeof d.image==="string"?d.image:(d.image.url||"")):""};
 if(!meta.title&&!meta.image)throw new Error("empty");
@@ -510,7 +510,7 @@ if(youtubeId(url))eps.push("https://www.youtube.com/oembed?format=json&url="+enc
 if(/(instagram\.com|facebook\.com|fb\.watch|threads\.net|threads\.com|youtube\.com|youtu\.be)$/.test(host)||host.endsWith(".facebook.com"))
 eps.push("https://noembed.com/embed?url="+encodeURIComponent(url));
 if(!eps.length)throw new Error("none");
-const j=await Promise.any(eps.map(e=>fetchJson(e,4500)));
+const j=await Promise.any(eps.map(e=>fetchJson(e,5000)));
 const meta={title:j.title?String(j.title).trim():"",image:j.thumbnail_url||""};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
@@ -523,7 +523,21 @@ const img=shot||(d.image?(typeof d.image==="string"?d.image:(d.image.url||"")):"
 if(!img)throw new Error("empty");
 return {title:d.title?String(d.title).trim():"",image:img};
 }
+const metaCacheMem={};
+function metaCacheGet(url){
+if(metaCacheMem[url])return metaCacheMem[url];
+try{const raw=localStorage.getItem("lc_meta_"+url);if(!raw)return null;const o=JSON.parse(raw);
+if(!o||Date.now()-o.at>7*24*3600*1000){localStorage.removeItem("lc_meta_"+url);return null}
+metaCacheMem[url]=o.meta;return o.meta}catch(e){return null}
+}
+function metaCacheSet(url,meta){
+if(!meta||(!meta.title&&!meta.image))return;
+metaCacheMem[url]=meta;
+try{localStorage.setItem("lc_meta_"+url,JSON.stringify({at:Date.now(),meta:meta}))}catch(e){}
+}
+function preloadThumb(imageUrl){if(imageUrl){try{const im=new Image();im.src=imageUrl}catch(e){}}}
 async function fetchMeta(url){
+const cached=metaCacheGet(url);if(cached&&(cached.title||cached.image)){preloadThumb(cached.image);return {title:cached.title||"",image:cached.image||""}}
 const meta={title:"",image:""};
 const yt=youtubeId(url);if(yt)meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
 const jobs=[metaDirect(url),metaMicrolink(url),metaOembed(url)];
@@ -532,19 +546,21 @@ let pending=jobs.length;
 const check=()=>{if((meta.title&&meta.image)||pending<=0)done()};
 jobs.forEach(job=>job.then(m=>{
 if(!meta.title&&m.title)meta.title=m.title;
-if(!meta.image&&m.image)meta.image=m.image;
+if(!meta.image&&m.image){meta.image=m.image;preloadThumb(meta.image)}
 pending--;check();
 }).catch(()=>{pending--;check()}));
-setTimeout(done,6500);
+/* No overall cap: Microlink can take ~9s+ for Threads/IG share links;
+   a short cap here discarded its late result when faster paths were empty. */
 });
 if(!meta.image){
-try{const shot=await metaScreenshot(url);if(shot.image)meta.image=shot.image;if(!meta.title&&shot.title)meta.title=shot.title}catch(e){}
+try{const shot=await metaScreenshot(url);if(shot.image){meta.image=shot.image;preloadThumb(meta.image)}if(!meta.title&&shot.title)meta.title=shot.title}catch(e){}
 }
+metaCacheSet(url,meta);
 return meta;
 }
 async function cacheThumb(r,imageUrl){
 if(!imageUrl||r.thumbId)return;
-try{const res=await fetch(imageUrl);if(!res.ok)throw new Error("bad");const blob=await res.blob();if(!blob.type.startsWith("image/"))throw new Error("bad");
+try{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),15000);const res=await fetch(imageUrl,{signal:ctl.signal});clearTimeout(to);if(!res.ok)throw new Error("bad");const blob=await res.blob();if(!blob.type.startsWith("image/"))throw new Error("bad");
 const key="thumb_"+r.id;await blobPut(key,blob,"");r.thumbId=key;r.thumbUrl="";saveRecords()}
 catch(e){r.thumbUrl=imageUrl;saveRecords()}
 }
@@ -600,20 +616,24 @@ const tagBox=root.querySelector("#fTags");
 function drawTags(){tagBox.innerHTML=allTags().map(tg=>'<button class="chip'+(selTag===tg?" on":"")+'" data-ftag="'+esc(tg)+'"><i style="background:'+tagColor(tg)+'"></i>'+esc(tagName(tg))+"</button>").join("");
 tagBox.querySelectorAll("[data-ftag]").forEach(b=>b.onclick=()=>{selTag=b.dataset.ftag;root.querySelector("#fCustom").value="";drawTags()})}
 drawTags();
-let prefetchUrl="",prefetchMeta=null,prefetchTimer=null;
+let prefetchUrl="",prefetchMeta=null,prefetchTimer=null,prefetchPromise=null;
 const urlInput=root.querySelector("#fUrl"),titleInput=root.querySelector("#fTitle"),metaState=root.querySelector("#fMetaState");
+function showRecognizing(){const v=urlInput.value.trim();if(metaState&&v&&v.includes("."))metaState.innerHTML=recognizingHTML();else if(metaState&&!v)metaState.textContent=""}
 function runPrefetch(){
 let u=urlInput.value.trim();if(u&&!/^https?:\/\//i.test(u))u="https://"+u;
-if(!u||!/\./.test(u)||u===prefetchUrl)return;
-prefetchUrl=u;prefetchMeta=null;if(metaState)metaState.innerHTML=recognizingHTML();
-fetchMeta(u).then(meta=>{
-if(prefetchUrl!==u)return;prefetchMeta=meta;
-if(metaState)metaState.textContent=meta.image?"✓":"";
-if(meta.title&&(!titleInput.value.trim()||titleInput.value.trim()===u))titleInput.value=meta.title;
-}).catch(()=>{if(metaState)metaState.textContent=""});
+if(!u||!/\./.test(u))return;
+if(u===prefetchUrl&&(prefetchPromise||prefetchMeta)){showRecognizing();return}
+prefetchUrl=u;prefetchMeta=null;showRecognizing();
+prefetchPromise=fetchMeta(u).then(meta=>{
+if(prefetchUrl===u){prefetchMeta=meta;
+if(metaState)metaState.textContent=(meta.image||meta.title)?"✓":"";
+if(meta.title&&(!titleInput.value.trim()||titleInput.value.trim()===u))titleInput.value=meta.title;}
+return meta;
+}).catch(()=>{if(prefetchUrl===u&&metaState)metaState.textContent="";return {title:"",image:""}});
 }
-urlInput.addEventListener("input",()=>{clearTimeout(prefetchTimer);prefetchTimer=setTimeout(runPrefetch,300)});
-urlInput.addEventListener("paste",()=>{clearTimeout(prefetchTimer);prefetchTimer=setTimeout(runPrefetch,50)});
+urlInput.addEventListener("input",()=>{showRecognizing();clearTimeout(prefetchTimer);prefetchTimer=setTimeout(runPrefetch,120)});
+urlInput.addEventListener("paste",()=>{clearTimeout(prefetchTimer);prefetchTimer=setTimeout(()=>{showRecognizing();runPrefetch()},0)});
+urlInput.addEventListener("change",()=>{clearTimeout(prefetchTimer);showRecognizing();runPrefetch()});
 if(urlInput.value.trim()){prefetchTimer=setTimeout(runPrefetch,300)}
 const close=()=>{clearTimeout(prefetchTimer);root.innerHTML=""};
 root.querySelector("#fCancel").onclick=close;
@@ -628,19 +648,21 @@ let title=root.querySelector("#fTitle").value.trim();
 const note=root.querySelector("#fNote").value.trim();
 const savedDate=root.querySelector("#fSaved").value||taipeiToday();
 const watchDate=root.querySelector("#fWatch").value||"";
-busy(true,t("recognizing"));
 let meta={title:"",image:""};
+let pendingMeta=null;
+const needsFetch=!!(url&&(!title||title===url||!rec||rec.url!==url||!(rec.thumbId||rec.thumbUrl)));
 if(url&&prefetchMeta&&prefetchUrl===url)meta=prefetchMeta;
-else if(url&&(!title||title===url||!rec||rec.url!==url||!(rec.thumbId||rec.thumbUrl)))meta=await fetchMeta(url);
+if(needsFetch&&!meta.image)pendingMeta=(prefetchPromise&&prefetchUrl===url&&!prefetchMeta)?prefetchPromise:fetchMeta(url);
 if((!title||title===url)&&meta.title)title=meta.title;
 let r;
 if(rec){if(rec.url!==url){await blobDel(rec.thumbId);rec.thumbId=null;rec.thumbUrl="";delete rec.metaTriedAt}Object.assign(rec,{url,title,note,tag,savedDate,watchDate});r=rec}
 else{r={id:uid(),url,title,note,tag,savedDate,watchDate,seen:false,fav:false,source:source,attId:pre.attId||null,attType:pre.attType||"",attName:pre.attName||"",thumbId:null,thumbUrl:"",createdAt:Date.now()};records.push(r)}
-saveRecords();busy(false);close();
+saveRecords();close();
 if(url&&!r.thumbId&&!r.thumbUrl&&!(r.attType&&r.attType.startsWith("image/")&&r.attId))metaLoading.add(r.id);
 render();toast(t("saved"));
-if(meta.image&&!r.thumbId)cacheThumb(r,meta.image).then(()=>{metaLoading.delete(r.id);render(true)});
-else if(url&&!r.thumbId&&!r.thumbUrl){fetchMeta(url).then(async m=>{if(m.title&&(!r.title||r.title===url))r.title=m.title;if(m.image)await cacheThumb(r,m.image);saveRecords()}).catch(()=>{}).finally(()=>{metaLoading.delete(r.id);render(true)})}
+if(pendingMeta){metaLoading.add(r.id);render(true);
+pendingMeta.then(async m=>{if(m.title&&(!r.title||r.title===url))r.title=m.title;if(m.image&&!r.thumbId)await cacheThumb(r,m.image);saveRecords()}).catch(()=>{}).finally(()=>{metaLoading.delete(r.id);render(true)})}
+else if(meta.image&&!r.thumbId)cacheThumb(r,meta.image).then(()=>{metaLoading.delete(r.id);render(true)});
 else metaLoading.delete(r.id);
 };
 }
