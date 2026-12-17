@@ -1,5 +1,5 @@
 "use strict";
-const CACHE = "link-calendar-web-v19";
+const CACHE = "link-calendar-web-v20";
 const SHELL = ["./", "./index.html", "./manifest.webmanifest", "./icon-180.png", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
