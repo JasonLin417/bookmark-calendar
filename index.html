@@ -104,9 +104,9 @@ main{padding:6px 16px 20px;max-width:640px;margin:0 auto;animation:fadeIn .22s e
 .setRow .lab{font-size:14px;font-weight:600;margin-bottom:10px}
 .palettes{display:flex;gap:10px;flex-wrap:wrap}
 .pal{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
-.pal .sw{width:44px;height:44px;border-radius:50%;border:3px solid transparent;transition:all .2s}
+.pal .sw{display:block;width:44px;height:44px;flex:none;border-radius:50%;overflow:hidden;background-clip:border-box;box-shadow:inset 0 0 0 1px var(--border);transition:transform .2s,box-shadow .2s}
 .pal.on{color:var(--text);font-weight:700}
-.pal.on .sw{border-color:var(--accent);transform:scale(1.06)}
+.pal.on .sw{box-shadow:0 0 0 3px var(--surface),0 0 0 6px var(--accent);transform:scale(1.06)}
 .switchRow{display:flex;align-items:center;justify-content:space-between}
 .toggle{width:52px;height:30px;border-radius:999px;background:var(--surface2);position:relative;transition:background .2s;flex:none}
 .toggle::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.25);transition:left .2s}
@@ -119,8 +119,10 @@ nav .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;fo
 nav .tab .ic{display:flex;align-items:center;justify-content:center;height:24px}
 nav .tab .ic svg{width:23px;height:23px;display:block}
 nav .tab.on{color:var(--accent);font-weight:700}
-.fabWrap{flex:1;display:flex;flex-direction:column;align-items:center;position:relative}
-.fab{width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.22);margin-top:-22px;touch-action:none;position:relative;transition:transform .2s}
+.fabWrap{flex:1;display:flex;flex-direction:column;align-items:center;position:relative;z-index:40}
+.fab{width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 20px rgba(0,0,0,.22);margin-top:-22px;touch-action:none;position:relative;z-index:41;transition:transform .2s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fab:hover,.fab:active,.fab:focus,.fab:focus-visible{background:var(--accent);color:#fff}
+body.fabDragging nav .tab{pointer-events:none}
 .fab>span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
 .fab svg{width:26px;height:26px;display:block;transition:opacity .15s,transform .15s}
 .fab .camIc,.fab .photoIc,.fab .folderIc{opacity:0;transform:scale(.6)}
@@ -167,7 +169,7 @@ nav .tab.on{color:var(--accent);font-weight:700}
 #toast.show{opacity:1;transform:translateX(-50%)}
 #busy{position:fixed;inset:0;z-index:80;background:rgba(20,12,8,.45);display:none;align-items:center;justify-content:center;color:#fff;font-weight:700}
 #busy.open{display:flex}
-.hiddenInput{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.hiddenInput{position:absolute;left:0;top:0;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden;font-size:16px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -309,7 +311,8 @@ const tabHTML=([id,ic,lab])=>'<button class="tab'+(state.tab===id?" on":"")+'" d
 document.getElementById("bottomNav").innerHTML=tabs.map(tabHTML).join("")
 +'<div class="fabWrap"><button class="fab" id="fab" aria-label="'+esc(t("fabAria"))+'" title="'+esc(t("fabAria"))+'"><span class="plusIc" style="display:flex">'+PLUS_SVG+'</span><span class="camIc" style="display:flex">'+CAM_SVG+'</span><span class="photoIc" style="display:flex">'+PHOTO_SVG+'</span><span class="folderIc" style="display:flex">'+FOLDER_SVG+'</span></button><span class="fabHint">'+esc(t("swipePhoto"))+"</span></div>"
 +tabs2.map(tabHTML).join("");
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",e=>{
+if(Date.now()<(window.__fabGuardUntil||0)){e.preventDefault();e.stopPropagation();return}
 const id=b.dataset.tab;
 if(id==="tags"&&state.tab==="tags")state.tagFilter=null;
 if(id==="mine")state.mineSub=null;
@@ -568,18 +571,20 @@ if(meta.image&&!r.thumbId)cacheThumb(r,meta.image).then(()=>render(true));
 /* ---------- FAB: tap add / swipe up camera / swipe left album / swipe right file ---------- */
 function bindFab(){
 const fab=document.getElementById("fab");if(!fab)return;
-let sx=0,sy=0,dx=0,dy=0,active=false;
+let sx=0,sy=0,dx=0,dy=0,active=false,fired=false;
 const icons={plus:fab.querySelector(".plusIc"),cam:fab.querySelector(".camIc"),photo:fab.querySelector(".photoIc"),folder:fab.querySelector(".folderIc")};
 function resetFab(){
 Object.values(icons).forEach(el=>{if(el){el.style.opacity="";el.style.transform=""}});
 fab.style.transform="";
+document.body.classList.remove("fabDragging");
 }
-fab.addEventListener("pointerdown",e=>{sx=e.clientX;sy=e.clientY;dx=0;dy=0;active=true;try{fab.setPointerCapture(e.pointerId)}catch(err){}});
-fab.addEventListener("pointermove",e=>{
-if(!active)return;
-dx=e.clientX-sx;dy=e.clientY-sy;
+function startDrag(x,y){sx=x;sy=y;dx=0;dy=0;active=true;fired=false;document.body.classList.add("fabDragging");window.__fabGuardUntil=Date.now()+600}
+function moveDrag(x,y){
+if(!active||fired)return;
+dx=x-sx;dy=y-sy;
+if(Math.abs(dx)>6||Math.abs(dy)>6)window.__fabGuardUntil=Date.now()+600;
 const horiz=Math.abs(dx)>Math.abs(dy);
-const p=horiz?Math.max(0,Math.min(1,Math.abs(dx)/56)):Math.max(0,Math.min(1,-dy/56));
+const p=horiz?Math.max(0,Math.min(1,Math.abs(dx)/44)):Math.max(0,Math.min(1,-dy/56));
 icons.plus.style.opacity=String(1-p);
 icons.plus.style.transform="scale("+(1-p*.4)+") rotate("+((horiz?(dx<0?-1:1):1)*p*45)+"deg)";
 const target=horiz?(dx<0?icons.photo:icons.folder):icons.cam;
@@ -591,25 +596,32 @@ el.style.transform="scale("+((on?0.6+p*.4:0.6))+")";
 const tx=horiz?Math.max(-56,Math.min(56,dx)):0;
 const ty=horiz?0:Math.max(-56,Math.min(0,dy));
 fab.style.transform="translate("+tx+"px,"+ty+"px) scale("+(1+p*.08)+")";
-});
-fab.addEventListener("pointerup",()=>{
-if(!active)return;active=false;
+}
+/* iOS Safari: file picker needs a real user-activation handler; pointerup after
+   preventDefault on pointerdown is unreliable, so touchend is the primary
+   trigger and pointerup the fallback, once-guarded so it opens exactly once. */
+function finishDrag(){
+if(!active||fired)return;
+fired=true;active=false;
 const horiz=Math.abs(dx)>Math.abs(dy);
 const adx=Math.abs(dx),ady=Math.abs(dy);
+if(adx>6||ady>6)window.__fabGuardUntil=Date.now()+600;
+const action=(horiz&&adx>=36)?(dx<0?"album":"file"):((!horiz&&dy<-44)?"camera":((adx<12&&ady<12)?"form":null));
 resetFab();
-if(horiz&&adx>=44){
-if(dx<0)document.getElementById("albumInput").click();
-else document.getElementById("fileInput").click();
-}else if(!horiz&&dy<-44){
-openCamera();
-}else if(adx<12&&ady<12){
-openForm({});
-}
-/* below-threshold drag: icon returns to plus, nothing happens */
+if(action==="album")document.getElementById("albumInput").click();
+else if(action==="file")document.getElementById("fileInput").click();
+else if(action==="camera")openCamera();
+else if(action==="form")openForm({});
 dx=0;dy=0;
-});
-fab.addEventListener("pointercancel",()=>{active=false;dx=0;dy=0;resetFab()});
-fab.addEventListener("click",e=>{if(e.detail===0)openForm({})});
+}
+fab.addEventListener("pointerdown",e=>{startDrag(e.clientX,e.clientY);try{fab.setPointerCapture(e.pointerId)}catch(err){}});
+fab.addEventListener("pointermove",e=>moveDrag(e.clientX,e.clientY));
+fab.addEventListener("pointerup",e=>{if(active&&!fired){dx=e.clientX-sx;dy=e.clientY-sy}finishDrag()});
+fab.addEventListener("touchstart",e=>{const t=e.changedTouches[0];if(!active)startDrag(t.clientX,t.clientY)},{passive:true});
+fab.addEventListener("touchmove",e=>{const t=e.changedTouches[0];moveDrag(t.clientX,t.clientY)},{passive:true});
+fab.addEventListener("touchend",e=>{const t=e.changedTouches[0];if(active&&!fired){dx=t.clientX-sx;dy=t.clientY-sy}finishDrag()},{passive:true});
+fab.addEventListener("pointercancel",()=>{active=false;fired=true;dx=0;dy=0;window.__fabGuardUntil=Date.now()+600;resetFab()});
+fab.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(e.detail===0)openForm({})});
 }
 /* ---------- camera ---------- */
 let camStream=null;
