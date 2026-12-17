@@ -645,20 +645,25 @@ render(targetY);toast(t("deleted"));
 }
 /* ---------- metadata fetch (best effort, CORS may block) ---------- */
 function youtubeId(url){const m=String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:null}
-function isAvatarImage(u){return !!u&&/profile_images|\/profile\/|profile_banners|avatar|_normal\.|favicon|logo/i.test(String(u))}
-function isSmallIconImage(u){
-const s=String(u||"");
-if(!s||s.startsWith("data:")||/\.svg(\?|#|$)/i.test(s))return true;
-if(/favicon|apple-touch-icon|sprite|placeholder|tracking|pixel|emoji|badge|button|spinner|loading/i.test(s))return true;
-const dim=s.match(/(?:^|[._\/-])(\d{2,4})x(\d{2,4})(?=[._\/?#]|$)/i);
-if(dim&&+dim[1]<200&&+dim[2]<200)return true;
-try{const q=new URL(s,"https://x.invalid").searchParams;
-for(const k of ["w","width","h","height","size","s"]){const v=parseInt(q.get(k)||"",10);if(v>0&&v<200)return true}
-const stp=q.get("stp")||"";const sm=stp.match(/s(\d+)x(\d+)/);if(sm&&+sm[1]<200&&+sm[2]<200)return true;
-}catch(e){}
-return false;
+function cleanMetaImage(u){const v=String(u||"").trim();return /^https?:\/\//i.test(v)?v:""}
+/* Muse version: a direct image URL is its own thumbnail. */
+function isDirectImageUrl(u){try{const x=new URL(String(u));return /\.(?:jpe?g|png|gif|webp|avif|bmp)(?:$|[?#])/i.test(x.pathname+x.search)}catch(e){return /\.(?:jpe?g|png|gif|webp|avif|bmp)(?:[?#]|$)/i.test(String(u||""))}}
+/* Muse version og priority, used when HTML is available via Microlink data. */
+function parseOgImage(html,baseUrl){
+if(!html||typeof html!=="string")return "";
+const found={};
+const tags=html.match(/<meta\b[^>]*>/gi)||[];
+for(const tag of tags){
+const keyM=tag.match(/\b(?:property|name)\s*=\s*["']([^"']+)["']/i);
+const valM=tag.match(/\bcontent\s*=\s*["']([^"']*)["']/i);
+if(!keyM||!valM)continue;
+const k=keyM[1].trim().toLowerCase();
+if(!(k in found))found[k]=valM[1].replace(/&amp;/g,"&").trim();
 }
-function cleanMetaImage(u){return u&&!isAvatarImage(u)&&!isSmallIconImage(u)?u:""}
+for(const k of ["og:image:secure_url","og:image","og:image:url","twitter:image","twitter:image:src"]){
+if(found[k]){try{return new URL(found[k],baseUrl).href}catch(e){return found[k]}}}
+return "";
+}
 function fetchJson(url,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||12000);
 const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onAbort,{once:true})}
 const done=()=>{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)};
@@ -671,8 +676,9 @@ const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
 /* Post/content image only — never avatar/logo. */
-const imW=(d.image&&d.image.width)||0,imH=(d.image&&d.image.height)||0;
-const meta={title:d.title?String(d.title).trim():"",image:(imW&&imH&&imW<200&&imH<200)?"":cleanMetaImage(imgOf(d.image)),imageScore:150};
+const htmlCand=[d.html,d.content,d.body,j.html,j.content].find(x=>typeof x==="string"&&/<meta\b/i.test(x))||"";
+const ogImage=parseOgImage(htmlCand,url);
+const meta={title:d.title?String(d.title).trim():"",image:cleanMetaImage(ogImage||imgOf(d.image)),imageScore:150};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
@@ -706,19 +712,19 @@ return {title:title,image:image,imageScore:180};
 const metaCacheMem={};
 function metaCachePurgeEmpty(){
 try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(!k||!k.startsWith("lc_meta_"))continue;
-try{const o=JSON.parse(localStorage.getItem(k));if(!o||!o.meta||(!o.meta.title&&!o.meta.image)||isAvatarImage(o.meta.image))localStorage.removeItem(k)}catch(e){localStorage.removeItem(k)}}}catch(e){}
-for(const k of Object.keys(metaCacheMem)){const m=metaCacheMem[k];if(!m||(!m.title&&!m.image)||isAvatarImage(m.image))delete metaCacheMem[k]}
+try{const o=JSON.parse(localStorage.getItem(k));if(!o||!o.meta||(!o.meta.title&&!o.meta.image))localStorage.removeItem(k)}catch(e){localStorage.removeItem(k)}}}catch(e){}
+for(const k of Object.keys(metaCacheMem)){const m=metaCacheMem[k];if(!m||(!m.title&&!m.image))delete metaCacheMem[k]}
 }
 function metaCacheGet(url){
 if(metaCacheMem[url]){const m=metaCacheMem[url];if(m.title||m.image)return m;delete metaCacheMem[url];return null}
 try{const raw=localStorage.getItem("lc_meta_"+url);if(!raw)return null;const o=JSON.parse(raw);
-if(!o||!o.meta||(!o.meta.title&&!o.meta.image)||isAvatarImage(o.meta.image)||Date.now()-o.at>7*24*3600*1000){localStorage.removeItem("lc_meta_"+url);return null}
+if(!o||!o.meta||(!o.meta.title&&!o.meta.image)||Date.now()-o.at>7*24*3600*1000){localStorage.removeItem("lc_meta_"+url);return null}
 metaCacheMem[url]=o.meta;return o.meta}catch(e){try{localStorage.removeItem("lc_meta_"+url)}catch(_){}return null}
 }
 function metaCacheSet(url,meta){
 /* Only cache complete results: a title-only or image-only entry would
    poison later fetches and the missing half would never be retried. */
-if(!meta||!meta.title||!meta.image||isAvatarImage(meta.image))return;
+if(!meta||!meta.title||!meta.image)return;
 metaCacheMem[url]=meta;
 try{localStorage.setItem("lc_meta_"+url,JSON.stringify({at:Date.now(),meta:meta}))}catch(e){}
 }
@@ -752,6 +758,7 @@ const cached=force?null:metaCacheGet(url);
 if(cached&&cached.title&&cached.image){preloadThumb(cached.image);return {title:cached.title,image:cached.image}}
 const meta={title:(cached&&cached.title)||"",image:cleanMetaImage(cached&&cached.image),imageScore:(cached&&cached.imageScore)||0};
 const yt=youtubeId(url);if(yt&&!meta.image){meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";meta.imageScore=160}
+if(!yt&&isDirectImageUrl(url)){meta.image=url;meta.imageScore=190;preloadThumb(meta.image);metaCacheSet(url,meta);return meta}
 /* v48: ONE simple source per platform, like the early working version.
    IG/Threads/FB/general: Microlink only (just ?url=). YouTube: id thumb
    + oEmbed title. TikTok: oEmbed. X: syndication. No proxies, no
@@ -775,12 +782,12 @@ return meta;
 }finally{clearTimeout(killTimer);ctl.abort()}
 }
 async function cacheThumb(r,imageUrl,budgetMs){
-if(!imageUrl||isAvatarImage(imageUrl))return;
+if(!imageUrl||!/^https?:\/\//i.test(imageUrl))return; /* placeholder (data:) is display-only, never stored */
 r.thumbSrc=imageUrl;r.thumbUrl=imageUrl;delete r.thumbSuspect;saveRecords();
 const budget=budgetMs==null?RECOG_BUDGET_MS:budgetMs;
 if(budget<=150)return; /* window over: keep remote thumbUrl, stop here */
 const thumbStartedAt=Date.now();const thumbLeft=()=>budget-(Date.now()-thumbStartedAt);
-try{const fetchImg=async u=>{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),Math.max(0,thumbLeft()));try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error("bad");const b=await res.blob();if(!b.type.startsWith("image/"))throw new Error("bad");return b}finally{clearTimeout(to)}};
+try{const fetchImg=async u=>{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),Math.max(0,thumbLeft()));try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error("bad");const b=await res.blob();if(!b.type.startsWith("image/")||b.size<=300)throw new Error("bad");return b}finally{clearTimeout(to)}};
 const blob=await fetchImg(imageUrl);
 const key="thumb_"+r.id;await blobPut(key,blob,"");const cur=recordById(r.id)||r;cur.thumbId=key;cur.thumbUrl="";cur.thumbSrc=imageUrl;saveRecords()}
 catch(e){const cur=recordById(r.id)||r;if(!cur.thumbId){cur.thumbUrl=imageUrl;cur.thumbSrc=imageUrl;saveRecords()}}
@@ -791,14 +798,14 @@ return r.titleAuto===true;
 }
 function needsMeta(r){
 if(!r.url||r.recogDone)return false;
-const hasThumb=!!((((r.thumbId&&!r.thumbSuspect&&!isAvatarImage(r.thumbSrc))||(r.thumbUrl&&!isAvatarImage(r.thumbUrl)))&&!r.thumbSuspect)||(r.attType&&r.attType.startsWith("image/")&&r.attId));
+const hasThumb=!!(((r.thumbId||r.thumbUrl)&&!r.thumbSuspect)||(r.attType&&r.attType.startsWith("image/")&&r.attId));
 const hasTitle=!titleIsAuto(r)||!!(r.title&&r.title!==r.url&&r.title!==domainOf(r.url)&&r.title!==siteName(r.url));
 return !hasThumb||!hasTitle;
 }
 async function applyMeta(r,meta,budgetMs){
 let changed=false;
 if(meta.title&&titleIsAuto(r)&&r.title!==meta.title){r.title=meta.title;r.titleAuto=true;changed=true}
-if(meta.image&&!isAvatarImage(meta.image)&&(!r.thumbId&&!r.thumbUrl||r.thumbSuspect||isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc))){
+if(meta.image&&(!r.thumbId&&!r.thumbUrl||r.thumbSuspect)){
 if(r.thumbId&&r.thumbSrc!==meta.image)await blobDel(r.thumbId);
 if(r.thumbSrc!==meta.image){r.thumbId=null;r.thumbUrl=""}
 await cacheThumb(r,meta.image,budgetMs);changed=true}
@@ -823,7 +830,7 @@ const r=queue[idx++];
 if(!needsMeta(r)){metaLoading.delete(r.id);continue}
 recogStart(r.id);
 const startedAt=Date.now();
-try{const force=!!(r.thumbSuspect||isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc));
+try{const force=!!r.thumbSuspect;
 const meta=await fetchMeta(r.url,force,RECOG_BUDGET_MS);
 const cur=recordById(r.id);
 if(cur)await applyMeta(cur,meta,RECOG_BUDGET_MS-(Date.now()-startedAt));
@@ -927,7 +934,7 @@ const savedDate=root.querySelector("#fSaved").value||taipeiToday();
 const watchDate=root.querySelector("#fWatch").value||"";
 let meta={title:"",image:""};
 let pendingMeta=null;
-const needsFetch=!!(url&&(!title||title===url||!rec||rec.url!==url||!((rec.thumbId&&!rec.thumbSuspect)||(rec.thumbUrl&&!isAvatarImage(rec.thumbUrl)))));
+const needsFetch=!!(url&&(!title||title===url||!rec||rec.url!==url||!((rec.thumbId&&!rec.thumbSuspect)||rec.thumbUrl)));
 if(url&&prefetchMeta&&prefetchUrl===url)meta=prefetchMeta;
 if(needsFetch&&!(meta.title&&meta.image))pendingMeta=(prefetchPromise&&prefetchUrl===url&&!prefetchMeta)?prefetchPromise:fetchMeta(url);
 /* Instant save (0s): never wait on the save screen. The card returns
@@ -1277,29 +1284,15 @@ saveRecords();saveSettings();busy(false);render();toast(t("imported"));backfillM
 if(normalizeRecordIds())saveRecords();
 if(normalizeNoTextTitles())saveRecords();
 metaCachePurgeEmpty();
-/* v28: old thumbs may be avatar/logo (source unknown) — refetch social ones */
-let migrated=false;
-for(const r of records){if(!r.url)continue;
-if(isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc)){r.thumbUrl="";r.thumbSuspect=true;
-try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];migrated=true}
-if(r.thumbId&&!r.thumbSrc&&!(r.attType&&r.attType.startsWith("image/")&&r.attId)&&/(instagram\.com|threads\.(com|net)|facebook\.com|fb\.watch|x\.com|twitter\.com)/.test(domainOf(r.url))){r.thumbSuspect=true;migrated=true}}
-if(migrated)saveRecords();
-/* v49 one-time: records that failed before (marked recogDone) get ONE
-   more 5s attempt with prerender=false; after that recogDone stops
-   them again as before. */
-try{if(!localStorage.getItem("lc_v49_prerender_retry")){
+/* v51 one-time: Muse-version thumbnail logic ported (direct image URL,
+   og priority via Microlink HTML, no avatar/logo filters). Records that
+   failed/stopped before (recogDone, still missing thumb/title) get ONE
+   more 12s attempt; then recogDone stops them again. Platform
+   placeholder stays display-only and never counts as a stored thumb. */
+try{if(!localStorage.getItem("lc_v51_muse_thumb_retry")){
 let cleared=false;
 for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
-localStorage.setItem("lc_v49_prerender_retry","1");
-if(cleared)saveRecords();
-}}catch(e){}
-/* v50 one-time: window widened 5s -> 12s, so records that already
-   failed/stopped (recogDone, still missing thumb/title) get ONE more
-   attempt at the longer budget; then recogDone stops them again. */
-try{if(!localStorage.getItem("lc_v50_12s_retry")){
-let cleared=false;
-for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
-localStorage.setItem("lc_v50_12s_retry","1");
+localStorage.setItem("lc_v51_muse_thumb_retry","1");
 if(cleared)saveRecords();
 }}catch(e){}
 render();
