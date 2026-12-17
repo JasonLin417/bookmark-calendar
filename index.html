@@ -229,11 +229,11 @@ const CHEV_R_SVG=svgIcon('<path d="M9.5 5 16 12l-6.5 7"/>',2);
 const DEFAULT_TAGS=[{id:"study",color:"#5B84A8"},{id:"work",color:"#C96F4A"},{id:"life",color:"#7A9271"},{id:"fun",color:"#D17A8C"},{id:"other",color:"#8A6BB8"}];
 const CUSTOM_COLORS=["#E9B44C","#4FA3A5","#B56576","#6D8EA0","#9C6644","#588157"];
 const I18N={
-"zh-Hant":{app:"連結日曆",calendar:"月曆",all:"全部",tags:"標籤",mine:"我的",savedDay:"儲存日",watchDay:"想看日",today:"今天",searchPh:"搜尋標題、備註、連結…",empty:"還沒有資料，點下方 + 新增，或點兩下 + 從照片圖庫、拍照或檔案加入。",emptyDay:"這天還沒有資料",noResults:"找不到符合的資料",add:"新增",edit:"編輯",url:"連結",urlOpt:"連結（選填）",title:"標題",titlePh:"留空會自動抓取",note:"備註",tag:"標籤",customTag:"自訂標籤",customPh:"輸入新標籤名稱",savedDate:"儲存日",watchDate:"想看日（選填）",save:"儲存",cancel:"取消",del:"刪除",delConfirm:"刪除這筆？",copy:"複製",copied:"已複製連結",open:"開啟",seen:"已看",markSeen:"標記已看",fav:"收藏",statsAll:"全部資料",statsUnseen:"還沒看",statsFav:"收藏",statsMonth:"這個月存的",settings:"設定",palette:"配色",appearance:"外觀",light:"淺色",dark:"深色",follow:"跟隨系統",language:"語言",haptics:"點選微震動",export:"匯出 JSON 備份",import:"匯入 JSON 備份",swipePhoto:"點兩下加入",fabAria:"新增：點按手動新增，點兩下開啟 iPhone 照片圖庫、拍照或檔案選項",camHint:"把要辨識的文字放進框裡，點快門拍照；按住快門向下滑返回。",recognizing:"辨識中…",ocrFail:"辨識沒有成功，仍可手動確認後儲存。",camFail:"無法開啟相機。請確認已允許相機權限（設定 → Safari → 相機），或改用相簿／檔案加入。",retry:"再試一次",urlRequired:"請輸入連結",saved:"已儲存",deleted:"已刪除",imported:"匯入完成",importFail:"匯入失敗，檔案格式不正確",exported:"已匯出備份",tooBig:"檔案超過 8MB，無法加入",unsupported:"不支援這個檔案格式",sourceCamera:"拍照",sourceAlbum:"相簿",sourceFile:"檔案",count:"筆",pal_original:"原始",pal_sage:"鼠尾草",pal_mist:"霧藍",pal_sakura:"櫻粉",pal_grape:"葡萄",tag_study:"學習",tag_work:"工作",tag_life:"生活",tag_fun:"娛樂",tag_other:"其他",week:["日","一","二","三","四","五","六"],ym:(y,m)=>y+" 年 "+m+" 月",dateFmt:d=>d.replace(/-/g,"/")},
-"ja":{app:"リンクカレンダー",calendar:"カレンダー",all:"すべて",tags:"タグ",mine:"マイ",savedDay:"保存日",watchDay:"見たい日",today:"今日",searchPh:"タイトル・メモ・リンクを検索…",empty:"まだデータがありません。下の + で追加、または + をダブルタップして写真・カメラ・ファイルから追加。",emptyDay:"この日にはまだありません",noResults:"見つかりませんでした",add:"追加",edit:"編集",url:"リンク",urlOpt:"リンク（任意）",title:"タイトル",titlePh:"空欄なら自動取得",note:"メモ",tag:"タグ",customTag:"カスタムタグ",customPh:"新しいタグ名",savedDate:"保存日",watchDate:"見たい日（任意）",save:"保存",cancel:"キャンセル",del:"削除",delConfirm:"この項目を削除しますか？",copy:"コピー",copied:"リンクをコピーしました",open:"開く",seen:"視聴済み",markSeen:"視聴済みにする",fav:"お気に入り",statsAll:"すべてのデータ",statsUnseen:"未視聴",statsFav:"お気に入り",statsMonth:"今月保存",settings:"設定",palette:"カラー",appearance:"外観",light:"ライト",dark:"ダーク",follow:"システムに従う",language:"言語",haptics:"タップ振動",export:"JSON バックアップを書き出す",import:"JSON バックアップを読み込む",swipePhoto:"ダブルタップで追加",fabAria:"追加：タップで手動追加、ダブルタップで写真・カメラ・ファイルを選択",camHint:"読み取りたい文字を枠に入れてシャッターをタップ。下にスワイプで戻ります。",recognizing:"認識中…",ocrFail:"認識できませんでした。手動で確認して保存できます。",camFail:"カメラを開けません。カメラ権限を確認するか、写真／ファイルから追加してください。",retry:"再試行",urlRequired:"リンクを入力してください",saved:"保存しました",deleted:"削除しました",imported:"読み込み完了",importFail:"読み込み失敗：形式が正しくありません",exported:"バックアップを書き出しました",tooBig:"8MB を超えるファイルは追加できません",unsupported:"対応していない形式です",sourceCamera:"撮影",sourceAlbum:"写真",sourceFile:"ファイル",count:"件",pal_original:"オリジナル",pal_sage:"セージ",pal_mist:"ミストブルー",pal_sakura:"桜ピンク",pal_grape:"グレープ",tag_study:"勉強",tag_work:"仕事",tag_life:"暮らし",tag_fun:"エンタメ",tag_other:"その他",week:["日","月","火","水","木","金","土"],ym:(y,m)=>y+"年"+m+"月",dateFmt:d=>d.replace(/-/g,"/")},
-"ko":{app:"링크 캘린더",calendar:"캘린더",all:"전체",tags:"태그",mine:"내 정보",savedDay:"저장일",watchDay:"보고 싶은 날",today:"오늘",searchPh:"제목, 메모, 링크 검색…",empty:"아직 데이터가 없습니다. 아래 + 로 추가하거나 두 번 탭해 사진·카메라·파일에서 추가하세요.",emptyDay:"이 날에는 아직 없습니다",noResults:"결과가 없습니다",add:"추가",edit:"편집",url:"링크",urlOpt:"링크 (선택)",title:"제목",titlePh:"비워두면 자동으로 가져옵니다",note:"메모",tag:"태그",customTag:"사용자 태그",customPh:"새 태그 이름",savedDate:"저장일",watchDate:"보고 싶은 날 (선택)",save:"저장",cancel:"취소",del:"삭제",delConfirm:"이 항목을 삭제할까요?",copy:"복사",copied:"링크를 복사했습니다",open:"열기",seen:"봤음",markSeen:"봤음으로 표시",fav:"즐겨찾기",statsAll:"전체 데이터",statsUnseen:"아직 안 봄",statsFav:"즐겨찾기",statsMonth:"이번 달 저장",settings:"설정",palette:"색상",appearance:"모양",light:"라이트",dark:"다크",follow:"시스템 설정 따르기",language:"언어",haptics:"탭 진동",export:"JSON 백업 내보내기",import:"JSON 백업 가져오기",swipePhoto:"두 번 탭해 추가",fabAria:"추가: 탭하면 직접 추가, 두 번 탭하면 사진·카메라·파일 선택",camHint:"인식할 글자를 틀 안에 넣고 셔터를 누르세요. 셔터를 아래로 밀면 돌아갑니다.",recognizing:"인식 중…",ocrFail:"인식에 실패했습니다. 직접 확인 후 저장할 수 있습니다.",camFail:"카메라를 열 수 없습니다. 카메라 권한을 확인하거나 사진/파일로 추가하세요.",retry:"다시 시도",urlRequired:"링크를 입력하세요",saved:"저장했습니다",deleted:"삭제했습니다",imported:"가져오기 완료",importFail:"가져오기 실패: 형식이 올바르지 않습니다",exported:"백업을 내보냈습니다",tooBig:"8MB를 넘는 파일은 추가할 수 없습니다",unsupported:"지원하지 않는 형식입니다",sourceCamera:"촬영",sourceAlbum:"사진",sourceFile:"파일",count:"개",pal_original:"오리지널",pal_sage:"세이지",pal_mist:"미스트 블루",pal_sakura:"벚꽃 핑크",pal_grape:"포도",tag_study:"공부",tag_work:"업무",tag_life:"생활",tag_fun:"엔터테인먼트",tag_other:"기타",week:["일","월","화","수","목","금","토"],ym:(y,m)=>y+"년 "+m+"월",dateFmt:d=>d.replace(/-/g,"/")},
-"en-US":{app:"Link Calendar",calendar:"Calendar",all:"All",tags:"Tags",mine:"Mine",savedDay:"Saved",watchDay:"Watch",today:"Today",searchPh:"Search title, note, link…",empty:"Nothing yet. Tap + below to add, or double-tap + to add from photos, camera or files.",emptyDay:"Nothing on this day yet",noResults:"No matching items",add:"Add",edit:"Edit",url:"Link",urlOpt:"Link (optional)",title:"Title",titlePh:"Leave empty to fetch automatically",note:"Note",tag:"Tag",customTag:"Custom tag",customPh:"New tag name",savedDate:"Saved date",watchDate:"Watch date (optional)",save:"Save",cancel:"Cancel",del:"Delete",delConfirm:"Delete this item?",copy:"Copy",copied:"Link copied",open:"Open",seen:"Seen",markSeen:"Mark seen",fav:"Favorite",statsAll:"All items",statsUnseen:"Not seen yet",statsFav:"Favorites",statsMonth:"Saved this month",settings:"Settings",palette:"Color palette",appearance:"Appearance",light:"Light",dark:"Dark",follow:"Follow system",language:"Language",haptics:"Tap haptics",export:"Export JSON backup",import:"Import JSON backup",swipePhoto:"Double-tap to add",fabAria:"Add: tap to add manually, double-tap to choose photos, camera or files",camHint:"Put the text inside the frame and tap the shutter. Swipe the shutter down to go back.",recognizing:"Recognizing…",ocrFail:"Recognition failed. You can still confirm manually and save.",camFail:"Could not open the camera. Check camera permission, or add from Photos/Files instead.",retry:"Try again",urlRequired:"Please enter a link",saved:"Saved",deleted:"Deleted",imported:"Import complete",importFail:"Import failed: invalid file",exported:"Backup exported",tooBig:"Files over 8MB cannot be added",unsupported:"Unsupported file type",sourceCamera:"Photo",sourceAlbum:"Photos",sourceFile:"File",count:"items",pal_original:"Original",pal_sage:"Sage",pal_mist:"Mist Blue",pal_sakura:"Sakura",pal_grape:"Grape",tag_study:"Study",tag_work:"Work",tag_life:"Life",tag_fun:"Fun",tag_other:"Other",week:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],ym:(y,m)=>["January","February","March","April","May","June","July","August","September","October","November","December"][m-1]+" "+y,dateFmt:d=>d},
-"en-GB":{app:"Link Calendar",calendar:"Calendar",all:"All",tags:"Tags",mine:"Mine",savedDay:"Saved",watchDay:"Watch",today:"Today",searchPh:"Search title, note, link…",empty:"Nothing yet. Tap + below to add, or double-tap + to add from photos, camera or files.",emptyDay:"Nothing on this day yet",noResults:"No matching items",add:"Add",edit:"Edit",url:"Link",urlOpt:"Link (optional)",title:"Title",titlePh:"Leave empty to fetch automatically",note:"Note",tag:"Tag",customTag:"Custom tag",customPh:"New tag name",savedDate:"Saved date",watchDate:"Watch date (optional)",save:"Save",cancel:"Cancel",del:"Delete",delConfirm:"Delete this item?",copy:"Copy",copied:"Link copied",open:"Open",seen:"Seen",markSeen:"Mark seen",fav:"Favourite",statsAll:"All items",statsUnseen:"Not seen yet",statsFav:"Favourites",statsMonth:"Saved this month",settings:"Settings",palette:"Colour palette",appearance:"Appearance",light:"Light",dark:"Dark",follow:"Follow system",language:"Language",haptics:"Tap haptics",export:"Export JSON backup",import:"Import JSON backup",swipePhoto:"Double-tap to add",fabAria:"Add: tap to add manually, double-tap to choose photos, camera or files",camHint:"Put the text inside the frame and tap the shutter. Swipe the shutter down to go back.",recognizing:"Recognising…",ocrFail:"Recognition failed. You can still confirm manually and save.",camFail:"Could not open the camera. Check camera permission, or add from Photos/Files instead.",retry:"Try again",urlRequired:"Please enter a link",saved:"Saved",deleted:"Deleted",imported:"Import complete",importFail:"Import failed: invalid file",exported:"Backup exported",tooBig:"Files over 8MB cannot be added",unsupported:"Unsupported file type",sourceCamera:"Photo",sourceAlbum:"Photos",sourceFile:"File",count:"items",pal_original:"Original",pal_sage:"Sage",pal_mist:"Mist Blue",pal_sakura:"Sakura",pal_grape:"Grape",tag_study:"Study",tag_work:"Work",tag_life:"Life",tag_fun:"Fun",tag_other:"Other",week:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],ym:(y,m)=>["January","February","March","April","May","June","July","August","September","October","November","December"][m-1]+" "+y,dateFmt:d=>d}
+"zh-Hant":{app:"連結日曆",calendar:"月曆",all:"全部",tags:"標籤",mine:"我的",savedDay:"儲存日",watchDay:"想看日",today:"今天",searchPh:"搜尋標題、備註、連結…",empty:"還沒有資料，點下方 + 新增，或點兩下 + 從照片圖庫、拍照或檔案加入。",emptyDay:"這天還沒有資料",noResults:"找不到符合的資料",add:"新增",edit:"編輯",url:"連結",urlOpt:"連結（選填）",title:"標題",titlePh:"留空會自動抓取",note:"備註",tag:"標籤",customTag:"自訂標籤",customPh:"輸入新標籤名稱",savedDate:"儲存日",watchDate:"想看日（選填）",save:"儲存",cancel:"取消",del:"刪除",delConfirm:"刪除這筆？",copy:"複製",copied:"已複製連結",open:"開啟",seen:"已看",markSeen:"標記已看",fav:"收藏",statsAll:"全部資料",statsUnseen:"還沒看",statsFav:"收藏",statsMonth:"這個月存的",settings:"設定",palette:"配色",appearance:"外觀",light:"淺色",dark:"深色",follow:"跟隨系統",language:"語言",haptics:"點選微震動",export:"匯出 JSON 備份",import:"匯入 JSON 備份",swipePhoto:"點兩下相簿",fabAria:"新增：點按手動新增，點兩下開啟 iPhone 照片圖庫、拍照或檔案選項",camHint:"把要辨識的文字放進框裡，點快門拍照；按住快門向下滑返回。",recognizing:"辨識中…",ocrFail:"辨識沒有成功，仍可手動確認後儲存。",camFail:"無法開啟相機。請確認已允許相機權限（設定 → Safari → 相機），或改用相簿／檔案加入。",retry:"再試一次",urlRequired:"請輸入連結",saved:"已儲存",deleted:"已刪除",imported:"匯入完成",importFail:"匯入失敗，檔案格式不正確",exported:"已匯出備份",tooBig:"檔案超過 8MB，無法加入",unsupported:"不支援這個檔案格式",sourceCamera:"拍照",sourceAlbum:"相簿",sourceFile:"檔案",count:"筆",pal_original:"原始",pal_sage:"鼠尾草",pal_mist:"霧藍",pal_sakura:"櫻粉",pal_grape:"葡萄",tag_study:"學習",tag_work:"工作",tag_life:"生活",tag_fun:"娛樂",tag_other:"其他",week:["日","一","二","三","四","五","六"],ym:(y,m)=>y+" 年 "+m+" 月",dateFmt:d=>d.replace(/-/g,"/")},
+"ja":{app:"リンクカレンダー",calendar:"カレンダー",all:"すべて",tags:"タグ",mine:"マイ",savedDay:"保存日",watchDay:"見たい日",today:"今日",searchPh:"タイトル・メモ・リンクを検索…",empty:"まだデータがありません。下の + で追加、または + をダブルタップして写真・カメラ・ファイルから追加。",emptyDay:"この日にはまだありません",noResults:"見つかりませんでした",add:"追加",edit:"編集",url:"リンク",urlOpt:"リンク（任意）",title:"タイトル",titlePh:"空欄なら自動取得",note:"メモ",tag:"タグ",customTag:"カスタムタグ",customPh:"新しいタグ名",savedDate:"保存日",watchDate:"見たい日（任意）",save:"保存",cancel:"キャンセル",del:"削除",delConfirm:"この項目を削除しますか？",copy:"コピー",copied:"リンクをコピーしました",open:"開く",seen:"視聴済み",markSeen:"視聴済みにする",fav:"お気に入り",statsAll:"すべてのデータ",statsUnseen:"未視聴",statsFav:"お気に入り",statsMonth:"今月保存",settings:"設定",palette:"カラー",appearance:"外観",light:"ライト",dark:"ダーク",follow:"システムに従う",language:"言語",haptics:"タップ振動",export:"JSON バックアップを書き出す",import:"JSON バックアップを読み込む",swipePhoto:"ダブルタップで写真",fabAria:"追加：タップで手動追加、ダブルタップで写真・カメラ・ファイルを選択",camHint:"読み取りたい文字を枠に入れてシャッターをタップ。下にスワイプで戻ります。",recognizing:"認識中…",ocrFail:"認識できませんでした。手動で確認して保存できます。",camFail:"カメラを開けません。カメラ権限を確認するか、写真／ファイルから追加してください。",retry:"再試行",urlRequired:"リンクを入力してください",saved:"保存しました",deleted:"削除しました",imported:"読み込み完了",importFail:"読み込み失敗：形式が正しくありません",exported:"バックアップを書き出しました",tooBig:"8MB を超えるファイルは追加できません",unsupported:"対応していない形式です",sourceCamera:"撮影",sourceAlbum:"写真",sourceFile:"ファイル",count:"件",pal_original:"オリジナル",pal_sage:"セージ",pal_mist:"ミストブルー",pal_sakura:"桜ピンク",pal_grape:"グレープ",tag_study:"勉強",tag_work:"仕事",tag_life:"暮らし",tag_fun:"エンタメ",tag_other:"その他",week:["日","月","火","水","木","金","土"],ym:(y,m)=>y+"年"+m+"月",dateFmt:d=>d.replace(/-/g,"/")},
+"ko":{app:"링크 캘린더",calendar:"캘린더",all:"전체",tags:"태그",mine:"내 정보",savedDay:"저장일",watchDay:"보고 싶은 날",today:"오늘",searchPh:"제목, 메모, 링크 검색…",empty:"아직 데이터가 없습니다. 아래 + 로 추가하거나 두 번 탭해 사진·카메라·파일에서 추가하세요.",emptyDay:"이 날에는 아직 없습니다",noResults:"결과가 없습니다",add:"추가",edit:"편집",url:"링크",urlOpt:"링크 (선택)",title:"제목",titlePh:"비워두면 자동으로 가져옵니다",note:"메모",tag:"태그",customTag:"사용자 태그",customPh:"새 태그 이름",savedDate:"저장일",watchDate:"보고 싶은 날 (선택)",save:"저장",cancel:"취소",del:"삭제",delConfirm:"이 항목을 삭제할까요?",copy:"복사",copied:"링크를 복사했습니다",open:"열기",seen:"봤음",markSeen:"봤음으로 표시",fav:"즐겨찾기",statsAll:"전체 데이터",statsUnseen:"아직 안 봄",statsFav:"즐겨찾기",statsMonth:"이번 달 저장",settings:"설정",palette:"색상",appearance:"모양",light:"라이트",dark:"다크",follow:"시스템 설정 따르기",language:"언어",haptics:"탭 진동",export:"JSON 백업 내보내기",import:"JSON 백업 가져오기",swipePhoto:"두 번 눌러 사진",fabAria:"추가: 탭하면 직접 추가, 두 번 탭하면 사진·카메라·파일 선택",camHint:"인식할 글자를 틀 안에 넣고 셔터를 누르세요. 셔터를 아래로 밀면 돌아갑니다.",recognizing:"인식 중…",ocrFail:"인식에 실패했습니다. 직접 확인 후 저장할 수 있습니다.",camFail:"카메라를 열 수 없습니다. 카메라 권한을 확인하거나 사진/파일로 추가하세요.",retry:"다시 시도",urlRequired:"링크를 입력하세요",saved:"저장했습니다",deleted:"삭제했습니다",imported:"가져오기 완료",importFail:"가져오기 실패: 형식이 올바르지 않습니다",exported:"백업을 내보냈습니다",tooBig:"8MB를 넘는 파일은 추가할 수 없습니다",unsupported:"지원하지 않는 형식입니다",sourceCamera:"촬영",sourceAlbum:"사진",sourceFile:"파일",count:"개",pal_original:"오리지널",pal_sage:"세이지",pal_mist:"미스트 블루",pal_sakura:"벚꽃 핑크",pal_grape:"포도",tag_study:"공부",tag_work:"업무",tag_life:"생활",tag_fun:"엔터테인먼트",tag_other:"기타",week:["일","월","화","수","목","금","토"],ym:(y,m)=>y+"년 "+m+"월",dateFmt:d=>d.replace(/-/g,"/")},
+"en-US":{app:"Link Calendar",calendar:"Calendar",all:"All",tags:"Tags",mine:"Mine",savedDay:"Saved",watchDay:"Watch",today:"Today",searchPh:"Search title, note, link…",empty:"Nothing yet. Tap + below to add, or double-tap + to add from photos, camera or files.",emptyDay:"Nothing on this day yet",noResults:"No matching items",add:"Add",edit:"Edit",url:"Link",urlOpt:"Link (optional)",title:"Title",titlePh:"Leave empty to fetch automatically",note:"Note",tag:"Tag",customTag:"Custom tag",customPh:"New tag name",savedDate:"Saved date",watchDate:"Watch date (optional)",save:"Save",cancel:"Cancel",del:"Delete",delConfirm:"Delete this item?",copy:"Copy",copied:"Link copied",open:"Open",seen:"Seen",markSeen:"Mark seen",fav:"Favorite",statsAll:"All items",statsUnseen:"Not seen yet",statsFav:"Favorites",statsMonth:"Saved this month",settings:"Settings",palette:"Color palette",appearance:"Appearance",light:"Light",dark:"Dark",follow:"Follow system",language:"Language",haptics:"Tap haptics",export:"Export JSON backup",import:"Import JSON backup",swipePhoto:"Double-tap for photos",fabAria:"Add: tap to add manually, double-tap to choose photos, camera or files",camHint:"Put the text inside the frame and tap the shutter. Swipe the shutter down to go back.",recognizing:"Recognizing…",ocrFail:"Recognition failed. You can still confirm manually and save.",camFail:"Could not open the camera. Check camera permission, or add from Photos/Files instead.",retry:"Try again",urlRequired:"Please enter a link",saved:"Saved",deleted:"Deleted",imported:"Import complete",importFail:"Import failed: invalid file",exported:"Backup exported",tooBig:"Files over 8MB cannot be added",unsupported:"Unsupported file type",sourceCamera:"Photo",sourceAlbum:"Photos",sourceFile:"File",count:"items",pal_original:"Original",pal_sage:"Sage",pal_mist:"Mist Blue",pal_sakura:"Sakura",pal_grape:"Grape",tag_study:"Study",tag_work:"Work",tag_life:"Life",tag_fun:"Fun",tag_other:"Other",week:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],ym:(y,m)=>["January","February","March","April","May","June","July","August","September","October","November","December"][m-1]+" "+y,dateFmt:d=>d},
+"en-GB":{app:"Link Calendar",calendar:"Calendar",all:"All",tags:"Tags",mine:"Mine",savedDay:"Saved",watchDay:"Watch",today:"Today",searchPh:"Search title, note, link…",empty:"Nothing yet. Tap + below to add, or double-tap + to add from photos, camera or files.",emptyDay:"Nothing on this day yet",noResults:"No matching items",add:"Add",edit:"Edit",url:"Link",urlOpt:"Link (optional)",title:"Title",titlePh:"Leave empty to fetch automatically",note:"Note",tag:"Tag",customTag:"Custom tag",customPh:"New tag name",savedDate:"Saved date",watchDate:"Watch date (optional)",save:"Save",cancel:"Cancel",del:"Delete",delConfirm:"Delete this item?",copy:"Copy",copied:"Link copied",open:"Open",seen:"Seen",markSeen:"Mark seen",fav:"Favourite",statsAll:"All items",statsUnseen:"Not seen yet",statsFav:"Favourites",statsMonth:"Saved this month",settings:"Settings",palette:"Colour palette",appearance:"Appearance",light:"Light",dark:"Dark",follow:"Follow system",language:"Language",haptics:"Tap haptics",export:"Export JSON backup",import:"Import JSON backup",swipePhoto:"Double-tap for photos",fabAria:"Add: tap to add manually, double-tap to choose photos, camera or files",camHint:"Put the text inside the frame and tap the shutter. Swipe the shutter down to go back.",recognizing:"Recognising…",ocrFail:"Recognition failed. You can still confirm manually and save.",camFail:"Could not open the camera. Check camera permission, or add from Photos/Files instead.",retry:"Try again",urlRequired:"Please enter a link",saved:"Saved",deleted:"Deleted",imported:"Import complete",importFail:"Import failed: invalid file",exported:"Backup exported",tooBig:"Files over 8MB cannot be added",unsupported:"Unsupported file type",sourceCamera:"Photo",sourceAlbum:"Photos",sourceFile:"File",count:"items",pal_original:"Original",pal_sage:"Sage",pal_mist:"Mist Blue",pal_sakura:"Sakura",pal_grape:"Grape",tag_study:"Study",tag_work:"Work",tag_life:"Life",tag_fun:"Fun",tag_other:"Other",week:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],ym:(y,m)=>["January","February","March","April","May","June","July","August","September","October","November","December"][m-1]+" "+y,dateFmt:d=>d}
 };
 const PALETTES=[{id:"original",sw:"linear-gradient(135deg,#FBF6EE 50%,#C96F4A 50%)"},{id:"sage",sw:"linear-gradient(135deg,#F4F6F0 50%,#7A9271 50%)"},{id:"mist",sw:"linear-gradient(135deg,#F0F4F8 50%,#5B84A8 50%)"},{id:"sakura",sw:"linear-gradient(135deg,#FBF2F3 50%,#D17A8C 50%)"},{id:"grape",sw:"linear-gradient(135deg,#F5F1FA 50%,#8A6BB8 50%)"}];
 const LANGS=[["zh-Hant","正體中文"],["ja","日本語"],["ko","한국어"],["en-US","English (US)"],["en-GB","English (UK)"]];
@@ -471,29 +471,53 @@ await blobDel(r.attId);await blobDel(r.thumbId);
 render();toast(t("deleted"));
 }
 /* ---------- metadata fetch (best effort, CORS may block) ---------- */
-function youtubeId(url){const m=String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:null}
+function youtubeId(url){const m=String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:null}
+function fetchJson(url,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||4500);
+return fetch(url,{signal:ctl.signal}).then(r=>{clearTimeout(to);if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{clearTimeout(to);throw e})}
+async function metaDirect(url){
+const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),4500);
+const res=await fetch(url,{signal:ctl.signal});clearTimeout(to);
+if(!res.ok)throw new Error("bad");
+const html=await res.text();const doc=new DOMParser().parseFromString(html,"text/html");
+const og=q=>{const el=doc.querySelector('meta[property="'+q+'"],meta[name="'+q+'"]');return el?el.getAttribute("content")||"":""};
+const meta={title:og("og:title")||og("twitter:title")||(doc.title||"").trim(),image:og("og:image")||og("twitter:image")||""};
+if(meta.image){try{meta.image=new URL(meta.image,url).href}catch(e){}}
+if(!meta.title&&!meta.image)throw new Error("empty");
+return meta;
+}
+async function metaMicrolink(url){
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=false&audio=false&video=false&iframe=false&palette=false",6000);
+const d=(j&&j.data)||{};
+const meta={title:d.title?String(d.title).trim():"",image:d.image?(typeof d.image==="string"?d.image:(d.image.url||"")):""};
+if(!meta.title&&!meta.image)throw new Error("empty");
+return meta;
+}
+async function metaOembed(url){
+const host=(()=>{try{return new URL(url).hostname.replace(/^www\./,"")}catch(e){return ""}})();
+const eps=[];
+if(youtubeId(url))eps.push("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(url));
+if(/(instagram\.com|facebook\.com|fb\.watch|threads\.net|threads\.com|youtube\.com|youtu\.be)$/.test(host)||host.endsWith(".facebook.com"))
+eps.push("https://noembed.com/embed?url="+encodeURIComponent(url));
+if(!eps.length)throw new Error("none");
+const j=await Promise.any(eps.map(e=>fetchJson(e,4500)));
+const meta={title:j.title?String(j.title).trim():"",image:j.thumbnail_url||""};
+if(!meta.title&&!meta.image)throw new Error("empty");
+return meta;
+}
 async function fetchMeta(url){
 const meta={title:"",image:""};
 const yt=youtubeId(url);if(yt)meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
-try{
-const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),6000);
-const res=await fetch(url,{signal:ctl.signal});clearTimeout(to);
-if(res.ok){const html=await res.text();const doc=new DOMParser().parseFromString(html,"text/html");
-const og=p=>{const el=doc.querySelector('meta[property="'+p+'"],meta[name="'+p+'"]');return el?el.getAttribute("content")||"":""};
-meta.title=og("og:title")||(doc.title||"").trim();
-meta.image=og("og:image")||og("twitter:image")||meta.image;
-if(meta.image){try{meta.image=new URL(meta.image,url).href}catch(e){}}}
-}catch(e){}
-if(!meta.title||!meta.image){
-try{
-const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),9000);
-const res=await fetch("https://api.microlink.io/?url="+encodeURIComponent(url),{signal:ctl.signal});clearTimeout(to);
-if(res.ok){const j=await res.json();const d=(j&&j.data)||{};
-if(!meta.title&&d.title)meta.title=String(d.title).trim();
-if(!meta.image&&d.image)meta.image=typeof d.image==="string"?d.image:(d.image.url||"");
-}
-}catch(e){}
-}
+const jobs=[metaDirect(url),metaMicrolink(url),metaOembed(url)];
+await new Promise(done=>{
+let pending=jobs.length;
+const check=()=>{if((meta.title&&meta.image)||pending<=0)done()};
+jobs.forEach(job=>job.then(m=>{
+if(!meta.title&&m.title)meta.title=m.title;
+if(!meta.image&&m.image)meta.image=m.image;
+pending--;check();
+}).catch(()=>{pending--;check()}));
+setTimeout(done,6500);
+});
 return meta;
 }
 async function cacheThumb(r,imageUrl){
@@ -508,20 +532,26 @@ const hasThumb=!!(r.thumbId||r.thumbUrl||(r.attType&&r.attType.startsWith("image
 const hasTitle=!!(r.title&&r.title!==r.url);
 return !hasThumb||!hasTitle;
 }
-let backfilling=false;
+let backfilling=false;const metaSessionTries={};
 async function backfillMeta(){
 if(backfilling)return;backfilling=true;
 try{
-const today=taipeiToday();let changed=false;
-for(const r of records.slice()){
-if(!needsMeta(r)||r.metaTriedAt===today)continue;
-const meta=await fetchMeta(r.url);
+const queue=records.slice().filter(r=>needsMeta(r)&&(metaSessionTries[r.id]||0)<2);
+let idx=0;
+async function worker(){
+while(idx<queue.length){
+const r=queue[idx++];if(!needsMeta(r))continue;
+metaSessionTries[r.id]=(metaSessionTries[r.id]||0)+1;
+let changed=false;
+try{const meta=await fetchMeta(r.url);
 if(meta.title&&(!r.title||r.title===r.url)){r.title=meta.title;changed=true}
 if(meta.image&&!r.thumbId&&!r.thumbUrl){await cacheThumb(r,meta.image);changed=true}
-if(needsMeta(r))r.metaTriedAt=today;else delete r.metaTriedAt;
-saveRecords();
-if(changed){changed=false;render(true)}
+}catch(e){}
+delete r.metaTriedAt;saveRecords();
+if(changed)render(true);
 }
+}
+await Promise.all([worker(),worker(),worker()]);
 }catch(e){}
 backfilling=false;
 }
@@ -534,7 +564,7 @@ let selTag=rec?rec.tag:(pre.tag||"study");
 const root=document.getElementById("modalRoot");
 root.innerHTML='<div class="overlay" id="formOverlay"><div class="sheet"><h2>'+esc(rec?t("edit"):t("add"))+"</h2>"
 +'<div class="field"><label>'+esc(urlOptional?t("urlOpt"):t("url"))+'</label><input id="fUrl" type="url" inputmode="url" placeholder="https://…" value="'+esc(rec?rec.url||"":pre.url||"")+'"></div>'
-+'<div class="field"><label>'+esc(t("title"))+'</label><input id="fTitle" placeholder="'+esc(t("titlePh"))+'" value="'+esc(rec?rec.title||"":pre.title||"")+'"></div>'
++'<div class="field"><label>'+esc(t("title"))+' <span id="fMetaState" style="font-weight:400;opacity:.65;font-size:12px"></span></label><input id="fTitle" placeholder="'+esc(t("titlePh"))+'" value="'+esc(rec?rec.title||"":pre.title||"")+'"></div>'
 +'<div class="field"><label>'+esc(t("note"))+'</label><textarea id="fNote" rows="3">'+esc(rec?rec.note||"":pre.note||"")+"</textarea></div>"
 +'<div class="field"><label>'+esc(t("tag"))+'</label><div class="tagPick" id="fTags"></div></div>'
 +'<div class="field"><label>'+esc(t("customTag"))+'</label><input id="fCustom" placeholder="'+esc(t("customPh"))+'"></div>'
@@ -546,7 +576,22 @@ const tagBox=root.querySelector("#fTags");
 function drawTags(){tagBox.innerHTML=allTags().map(tg=>'<button class="chip'+(selTag===tg?" on":"")+'" data-ftag="'+esc(tg)+'"><i style="background:'+tagColor(tg)+'"></i>'+esc(tagName(tg))+"</button>").join("");
 tagBox.querySelectorAll("[data-ftag]").forEach(b=>b.onclick=()=>{selTag=b.dataset.ftag;root.querySelector("#fCustom").value="";drawTags()})}
 drawTags();
-const close=()=>{root.innerHTML=""};
+let prefetchUrl="",prefetchMeta=null,prefetchTimer=null;
+const urlInput=root.querySelector("#fUrl"),titleInput=root.querySelector("#fTitle"),metaState=root.querySelector("#fMetaState");
+function runPrefetch(){
+let u=urlInput.value.trim();if(u&&!/^https?:\/\//i.test(u))u="https://"+u;
+if(!u||!/\./.test(u)||u===prefetchUrl)return;
+prefetchUrl=u;prefetchMeta=null;if(metaState)metaState.textContent="…";
+fetchMeta(u).then(meta=>{
+if(prefetchUrl!==u)return;prefetchMeta=meta;
+if(metaState)metaState.textContent=meta.image?"✓":"";
+if(meta.title&&(!titleInput.value.trim()||titleInput.value.trim()===u))titleInput.value=meta.title;
+}).catch(()=>{if(metaState)metaState.textContent=""});
+}
+urlInput.addEventListener("input",()=>{clearTimeout(prefetchTimer);prefetchTimer=setTimeout(runPrefetch,300)});
+urlInput.addEventListener("paste",()=>{clearTimeout(prefetchTimer);prefetchTimer=setTimeout(runPrefetch,50)});
+if(urlInput.value.trim()){prefetchTimer=setTimeout(runPrefetch,300)}
+const close=()=>{clearTimeout(prefetchTimer);root.innerHTML=""};
 root.querySelector("#fCancel").onclick=close;
 root.querySelector("#formOverlay").addEventListener("click",e=>{if(e.target.id==="formOverlay")close()});
 root.querySelector("#fSave").onclick=async()=>{
@@ -561,7 +606,8 @@ const savedDate=root.querySelector("#fSaved").value||taipeiToday();
 const watchDate=root.querySelector("#fWatch").value||"";
 busy(true,"…");
 let meta={title:"",image:""};
-if(url&&(!title||title===url||!rec||rec.url!==url||!(rec.thumbId||rec.thumbUrl)))meta=await fetchMeta(url);
+if(url&&prefetchMeta&&prefetchUrl===url)meta=prefetchMeta;
+else if(url&&(!title||title===url||!rec||rec.url!==url||!(rec.thumbId||rec.thumbUrl)))meta=await fetchMeta(url);
 if((!title||title===url)&&meta.title)title=meta.title;
 let r;
 if(rec){if(rec.url!==url){await blobDel(rec.thumbId);rec.thumbId=null;rec.thumbUrl="";delete rec.metaTriedAt}Object.assign(rec,{url,title,note,tag,savedDate,watchDate});r=rec}
