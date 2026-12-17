@@ -659,14 +659,15 @@ const stp=q.get("stp")||"";const sm=stp.match(/s(\d+)x(\d+)/);if(sm&&+sm[1]<200&
 return false;
 }
 function cleanMetaImage(u){return u&&!isAvatarImage(u)&&!isSmallIconImage(u)?u:""}
-function fetchJson(url,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||5000);
+function fetchJson(url,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||12000);
 const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onAbort,{once:true})}
 const done=()=>{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)};
 return fetch(url,{signal:ctl.signal}).then(r=>{done();if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{done();throw e})}
 async function metaMicrolink(url,signal){
 /* v49: simple single source + prerender=false (tested Threads ~0.7s
-   vs ~5s, image+title returned) so it fits the 5s window. */
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&prerender=false",5000,signal);
+   vs ~5s, image+title returned). v50: 12s window (Lin delegated
+   the timing; real photo/video thumbs over platform placeholders). */
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&prerender=false",12000,signal);
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
 /* Post/content image only — never avatar/logo. */
@@ -677,14 +678,14 @@ return meta;
 }
 async function metaOembed(url,signal){
 /* YouTube title only; thumbnail comes from the video id directly. */
-const j=await fetchJson("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(url),5000,signal);
+const j=await fetchJson("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(url),12000,signal);
 const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||""),imageScore:170};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
 
 async function metaTikTokOembed(url,signal){
-const j=await fetchJson("https://www.tiktok.com/oembed?url="+encodeURIComponent(url),8000,signal);
+const j=await fetchJson("https://www.tiktok.com/oembed?url="+encodeURIComponent(url),12000,signal);
 const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||""),imageScore:170};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
@@ -693,7 +694,7 @@ async function metaXSyndication(url,signal){
 const m=String(url).match(/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/);
 if(!m)throw new Error("none");
 const api="https://cdn.syndication.twimg.com/tweet-result?id="+m[1]+"&lang=en&token=x";
-const j=await fetchJson(api,5000,signal);
+const j=await fetchJson(api,12000,signal);
 const media=(j&&j.mediaDetails&&j.mediaDetails[0])||null;
 const photo=(j&&j.photos&&j.photos[0])||null;
 const video=(j&&j.video&&j.video.poster)||"";
@@ -722,12 +723,12 @@ metaCacheMem[url]=meta;
 try{localStorage.setItem("lc_meta_"+url,JSON.stringify({at:Date.now(),meta:meta}))}catch(e){}
 }
 function preloadThumb(imageUrl){if(imageUrl){try{const im=new Image();im.referrerPolicy="no-referrer";im.src=imageUrl}catch(e){}}}
-/* v47: save first, then background recognition gets ONE 5-second window
+/* v47/v50: save first, then background recognition gets ONE 12-second window
    per record (link meta and/or photo/file OCR combined). When the window
    ends, fetches are aborted, the record is marked recogDone (persisted),
    the platform placeholder / date title stays, and opening the app never
    retries it. Only a manual edit clears recogDone and re-triggers. */
-const RECOG_BUDGET_MS=5000;
+const RECOG_BUDGET_MS=12000;
 const recogPending=new Map();
 function recogStart(id){recogPending.set(id,(recogPending.get(id)||0)+1)}
 function recogFinish(id){const n=(recogPending.get(id)||1)-1;
@@ -755,7 +756,7 @@ const yt=youtubeId(url);if(yt&&!meta.image){meta.image="https://i.ytimg.com/vi/"
    IG/Threads/FB/general: Microlink only (just ?url=). YouTube: id thumb
    + oEmbed title. TikTok: oEmbed. X: syndication. No proxies, no
    screenshot/embed/proxy races — failure keeps the platform placeholder.
-   Still bounded by the save-first 5s background window (signal). */
+   Still bounded by the save-first 12s background window (signal). */
 const host=domainOf(url);
 try{
 let m=null;
@@ -805,7 +806,7 @@ if(changed)saveRecords();
 return changed;
 }
 let backfilling=false,backfillAgain=false;
-/* One 5-second attempt per record, then stop for good (recogDone).
+/* One 12-second attempt per record, then stop for good (recogDone).
    No retry loop, no backoff, nothing on later opens. */
 async function backfillMeta(){
 if(backfilling){backfillAgain=true;return}
@@ -839,7 +840,7 @@ backfilling=false;
 }
 /* Background OCR / file extraction after an instant save: fills only
    fields the user left automatic/empty, never overwrites user input.
-   OCR + any link meta for a URL found by OCR share the same 5s window. */
+   OCR + any link meta for a URL found by OCR share the same 12s window. */
 async function runPendingJob(r,job){
 recogStart(r.id);
 ocrLoading.add(r.id);render(true);
@@ -946,7 +947,7 @@ const pendingJob=(!rec&&typeof pre.pendingJob==="function")?pre.pendingJob
 if(pendingJob)ocrLoading.add(r.id);
 if(url&&(pendingMeta||meta.image||needsMeta(r)))metaLoading.add(r.id);
 saveRecords();close();render();toast(t("saved"));
-/* Save first: recognition now runs in background for at most 5 seconds
+/* Save first: recognition now runs in background for at most 12 seconds
    total, then stops (placeholder/date title kept, recogDone set). */
 const saveStartedAt=Date.now();
 const recogLeft=()=>RECOG_BUDGET_MS-(Date.now()-saveStartedAt);
@@ -1094,7 +1095,7 @@ return await new Promise(res=>canvas.toBlob(b=>res(b||blob),"image/jpeg",0.85));
 }
 async function ocrText(blob,budgetMs){
 /* Whole OCR (worker load + downscale + recognize) fits the record's
-   5-second window; on timeout the worker is terminated, not retried. */
+   12-second window; on timeout the worker is terminated, not retried. */
 const budget=Math.max(0,Math.min(RECOG_BUDGET_MS,budgetMs==null?RECOG_BUDGET_MS:budgetMs));
 let worker=null;
 const inner=(async()=>{
@@ -1290,6 +1291,15 @@ try{if(!localStorage.getItem("lc_v49_prerender_retry")){
 let cleared=false;
 for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
 localStorage.setItem("lc_v49_prerender_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+/* v50 one-time: window widened 5s -> 12s, so records that already
+   failed/stopped (recogDone, still missing thumb/title) get ONE more
+   attempt at the longer budget; then recogDone stops them again. */
+try{if(!localStorage.getItem("lc_v50_12s_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
+localStorage.setItem("lc_v50_12s_retry","1");
 if(cleared)saveRecords();
 }}catch(e){}
 render();

@@ -1,5 +1,5 @@
 "use strict";
-const CACHE = "link-calendar-web-v49";
+const CACHE = "link-calendar-web-v50";
 /* Pinned-version CDN assets for OCR / PDF. Kept in a separate cache that
    survives app version bumps, so the second open does not re-download
    the tesseract core, language data, or pdf.js. */
