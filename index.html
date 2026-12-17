@@ -261,7 +261,7 @@ function tagName(tag){return DEFAULT_TAGS.some(x=>x.id===tag)?t("tag_"+tag):tag}
 function allTags(){const s=new Set(DEFAULT_TAGS.map(x=>x.id));records.forEach(r=>s.add(r.tag));return[...s]}
 let toastTimer=null;
 function toast(msg){const el=document.getElementById("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2200)}
-function busy(on,msg){const el=document.getElementById("busy");el.textContent=msg||"";el.classList.toggle("open",!!on)}
+function busy(on,msg){const el=document.getElementById("busy");if(on&&msg===t("recognizing"))el.innerHTML=recognizingHTML();else el.textContent=msg||"";el.classList.toggle("open",!!on)}
 /* haptics: vibrate + iOS switch trick, must run synchronously in pointerdown */
 let switchLabel=null;
 function haptic(){if(!settings.haptics)return;try{if(navigator.vibrate)navigator.vibrate(10)}catch(e){}
@@ -502,6 +502,8 @@ render();toast(t("deleted"));
 }
 /* ---------- metadata fetch (best effort, CORS may block) ---------- */
 function youtubeId(url){const m=String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:null}
+function isAvatarImage(u){return !!u&&/profile_images|\/profile\/|profile_banners|avatar|_normal\.|favicon|logo/i.test(String(u))}
+function cleanMetaImage(u){return u&&!isAvatarImage(u)?u:""}
 function fetchJson(url,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||5000);
 return fetch(url,{signal:ctl.signal}).then(r=>{clearTimeout(to);if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{clearTimeout(to);throw e})}
 async function metaDirect(url){
@@ -510,7 +512,7 @@ const res=await fetch(url,{signal:ctl.signal});clearTimeout(to);
 if(!res.ok)throw new Error("bad");
 const html=await res.text();const doc=new DOMParser().parseFromString(html,"text/html");
 const og=q=>{const el=doc.querySelector('meta[property="'+q+'"],meta[name="'+q+'"]');return el?el.getAttribute("content")||"":""};
-const meta={title:og("og:title")||og("twitter:title")||(doc.title||"").trim(),image:og("og:image")||og("twitter:image")||""};
+const meta={title:og("og:title")||og("twitter:title")||(doc.title||"").trim(),image:cleanMetaImage(og("og:image"))||cleanMetaImage(og("twitter:image"))||""};
 if(meta.image){try{meta.image=new URL(meta.image,url).href}catch(e){}}
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
@@ -519,8 +521,8 @@ async function metaMicrolink(url,prerender){
 const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=false&audio=false&video=false&iframe=false&palette=false&prerender="+(prerender?"true":"false"),15000);
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
-/* IG stories etc. often expose only logo/profile image; use it before screenshot */
-const meta={title:d.title?String(d.title).trim():"",image:imgOf(d.image)||imgOf(d.logo)};
+/* Post/content image only — never avatar/logo; screenshot is the fallback. */
+const meta={title:d.title?String(d.title).trim():"",image:cleanMetaImage(imgOf(d.image))};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
@@ -532,7 +534,7 @@ if(/(instagram\.com|facebook\.com|fb\.watch|threads\.net|threads\.com|youtube\.c
 eps.push("https://noembed.com/embed?url="+encodeURIComponent(url));
 if(!eps.length)throw new Error("none");
 const j=await Promise.any(eps.map(e=>fetchJson(e,5000)));
-const meta={title:j.title?String(j.title).trim():"",image:j.thumbnail_url||""};
+const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||"")};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
@@ -541,26 +543,26 @@ const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)
 const d=(j&&j.data)||{};
 const shot=d.screenshot?(typeof d.screenshot==="string"?d.screenshot:(d.screenshot.url||"")):"";
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
-const img=shot||imgOf(d.image)||imgOf(d.logo);
+const img=shot||cleanMetaImage(imgOf(d.image));
 if(!img)throw new Error("empty");
 return {title:d.title?String(d.title).trim():"",image:img};
 }
 const metaCacheMem={};
 function metaCachePurgeEmpty(){
 try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(!k||!k.startsWith("lc_meta_"))continue;
-try{const o=JSON.parse(localStorage.getItem(k));if(!o||!o.meta||(!o.meta.title&&!o.meta.image))localStorage.removeItem(k)}catch(e){localStorage.removeItem(k)}}}catch(e){}
-for(const k of Object.keys(metaCacheMem)){const m=metaCacheMem[k];if(!m||(!m.title&&!m.image))delete metaCacheMem[k]}
+try{const o=JSON.parse(localStorage.getItem(k));if(!o||!o.meta||(!o.meta.title&&!o.meta.image)||isAvatarImage(o.meta.image))localStorage.removeItem(k)}catch(e){localStorage.removeItem(k)}}}catch(e){}
+for(const k of Object.keys(metaCacheMem)){const m=metaCacheMem[k];if(!m||(!m.title&&!m.image)||isAvatarImage(m.image))delete metaCacheMem[k]}
 }
 function metaCacheGet(url){
 if(metaCacheMem[url]){const m=metaCacheMem[url];if(m.title||m.image)return m;delete metaCacheMem[url];return null}
 try{const raw=localStorage.getItem("lc_meta_"+url);if(!raw)return null;const o=JSON.parse(raw);
-if(!o||!o.meta||(!o.meta.title&&!o.meta.image)||Date.now()-o.at>7*24*3600*1000){localStorage.removeItem("lc_meta_"+url);return null}
+if(!o||!o.meta||(!o.meta.title&&!o.meta.image)||isAvatarImage(o.meta.image)||Date.now()-o.at>7*24*3600*1000){localStorage.removeItem("lc_meta_"+url);return null}
 metaCacheMem[url]=o.meta;return o.meta}catch(e){try{localStorage.removeItem("lc_meta_"+url)}catch(_){}return null}
 }
 function metaCacheSet(url,meta){
 /* Only cache complete results: a title-only or image-only entry would
    poison later fetches and the missing half would never be retried. */
-if(!meta||!meta.title||!meta.image)return;
+if(!meta||!meta.title||!meta.image||isAvatarImage(meta.image))return;
 metaCacheMem[url]=meta;
 try{localStorage.setItem("lc_meta_"+url,JSON.stringify({at:Date.now(),meta:meta}))}catch(e){}
 }
@@ -568,18 +570,18 @@ function preloadThumb(imageUrl){if(imageUrl){try{const im=new Image();im.src=ima
 async function fetchMeta(url){
 const cached=metaCacheGet(url);
 if(cached&&cached.title&&cached.image){preloadThumb(cached.image);return {title:cached.title,image:cached.image}}
-const meta={title:(cached&&cached.title)||"",image:(cached&&cached.image)||""};
+const meta={title:(cached&&cached.title)||"",image:cleanMetaImage(cached&&cached.image)};
 const yt=youtubeId(url);if(yt)meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
 const jobs=[metaDirect(url),metaMicrolink(url,false),metaOembed(url)];
 /* Social pages: race prerender=true too — IG/Threads/FB sometimes only
    expose og:image after rendering (stories/reels especially). */
-if(/(instagram\.com|threads\.(com|net)|facebook\.com|fb\.watch)/.test(domainOf(url)))jobs.push(metaMicrolink(url,true));
+if(/(instagram\.com|threads\.(com|net)|facebook\.com|fb\.watch|x\.com|twitter\.com)/.test(domainOf(url)))jobs.push(metaMicrolink(url,true));
 await new Promise(done=>{
 let pending=jobs.length;
 const check=()=>{if((meta.title&&meta.image)||pending<=0)done()};
 jobs.forEach(job=>job.then(m=>{
 if(!meta.title&&m.title)meta.title=m.title;
-if(!meta.image&&m.image){meta.image=m.image;preloadThumb(meta.image)}
+if(!meta.image&&m.image&&!isAvatarImage(m.image)){meta.image=m.image;preloadThumb(meta.image)}
 pending--;check();
 }).catch(()=>{pending--;check()}));
 /* No overall cap: Microlink can take ~9s+ for Threads/IG share links;
@@ -592,10 +594,11 @@ metaCacheSet(url,meta);
 return meta;
 }
 async function cacheThumb(r,imageUrl){
-if(!imageUrl||r.thumbId)return;
+if(!imageUrl||isAvatarImage(imageUrl))return;
+r.thumbSrc=imageUrl;delete r.thumbSuspect;
 try{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),15000);const res=await fetch(imageUrl,{signal:ctl.signal});clearTimeout(to);if(!res.ok)throw new Error("bad");const blob=await res.blob();if(!blob.type.startsWith("image/"))throw new Error("bad");
 const key="thumb_"+r.id;await blobPut(key,blob,"");r.thumbId=key;r.thumbUrl="";saveRecords()}
-catch(e){r.thumbUrl=imageUrl;saveRecords()}
+catch(e){r.thumbUrl=imageUrl;r.thumbSrc=imageUrl;saveRecords()}
 }
 function titleIsAuto(r){
 if(!r.title||r.title===r.url||r.title===domainOf(r.url)||r.title===siteName(r.url))return true;
@@ -603,14 +606,17 @@ return r.titleAuto===true;
 }
 function needsMeta(r){
 if(!r.url)return false;
-const hasThumb=!!(r.thumbId||r.thumbUrl||(r.attType&&r.attType.startsWith("image/")&&r.attId));
+const hasThumb=!!(((r.thumbId&&!r.thumbSuspect)||(r.thumbUrl&&!isAvatarImage(r.thumbUrl)))||(r.attType&&r.attType.startsWith("image/")&&r.attId));
 const hasTitle=!titleIsAuto(r)||!!(r.title&&r.title!==r.url&&r.title!==domainOf(r.url)&&r.title!==siteName(r.url));
 return !hasThumb||!hasTitle;
 }
 async function applyMeta(r,meta){
 let changed=false;
 if(meta.title&&titleIsAuto(r)&&r.title!==meta.title){r.title=meta.title;r.titleAuto=true;changed=true}
-if(meta.image&&!r.thumbId&&!r.thumbUrl){await cacheThumb(r,meta.image);changed=true}
+if(meta.image&&!isAvatarImage(meta.image)&&(!r.thumbId&&!r.thumbUrl||r.thumbSuspect||isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc))){
+if(r.thumbId&&r.thumbSrc!==meta.image)await blobDel(r.thumbId);
+if(r.thumbSrc!==meta.image){r.thumbId=null;r.thumbUrl=""}
+await cacheThumb(r,meta.image);changed=true}
 if(changed)saveRecords();
 return changed;
 }
@@ -700,7 +706,7 @@ const savedDate=root.querySelector("#fSaved").value||taipeiToday();
 const watchDate=root.querySelector("#fWatch").value||"";
 let meta={title:"",image:""};
 let pendingMeta=null;
-const needsFetch=!!(url&&(!title||title===url||!rec||rec.url!==url||!(rec.thumbId||rec.thumbUrl)));
+const needsFetch=!!(url&&(!title||title===url||!rec||rec.url!==url||!((rec.thumbId&&!rec.thumbSuspect)||(rec.thumbUrl&&!isAvatarImage(rec.thumbUrl)))));
 if(url&&prefetchMeta&&prefetchUrl===url)meta=prefetchMeta;
 if(needsFetch&&!(meta.title&&meta.image))pendingMeta=(prefetchPromise&&prefetchUrl===url&&!prefetchMeta)?prefetchPromise:fetchMeta(url);
 if(pendingMeta){
@@ -717,7 +723,7 @@ if(url&&(!title||title===url||title===domainOf(url)))title=siteName(url);
 const titleAuto=!title||title===url||title===siteName(url)||(meta.title&&title===meta.title);
 let r;
 if(rec){if(rec.url!==url){await blobDel(rec.thumbId);rec.thumbId=null;rec.thumbUrl="";delete rec.metaTriedAt}Object.assign(rec,{url,title,titleAuto,note,tag,savedDate,watchDate});r=rec}
-else{r={id:uid(),url,title,titleAuto,note,tag,savedDate,watchDate,seen:false,fav:false,source:source,attId:pre.attId||null,attType:pre.attType||"",attName:pre.attName||"",thumbId:null,thumbUrl:"",createdAt:Date.now()};records.push(r)}
+else{r={id:uid(),url,title,titleAuto,note,tag,savedDate,watchDate,seen:false,fav:false,source:source,attId:pre.attId||null,attType:pre.attType||"",attName:pre.attName||"",thumbId:pre.thumbId||null,thumbUrl:"",createdAt:Date.now()};records.push(r)}
 saveRecords();close();
 if(url&&!r.thumbId&&!r.thumbUrl&&!(r.attType&&r.attType.startsWith("image/")&&r.attId))metaLoading.add(r.id);
 render();toast(t("saved"));
@@ -730,7 +736,7 @@ metaLoading.delete(r.id);render(true);
 const cur=records.find(x=>x.id===r.id);
 if(cur&&needsMeta(cur))backfillMeta();
 })}
-else if(meta.image&&!r.thumbId)cacheThumb(r,meta.image).then(()=>{metaLoading.delete(r.id);render(true);if(needsMeta(r))backfillMeta()});
+else if(meta.image&&(!r.thumbId||r.thumbSuspect))cacheThumb(r,meta.image).then(()=>{metaLoading.delete(r.id);render(true);if(needsMeta(r))backfillMeta()});
 else{metaLoading.delete(r.id);if(needsMeta(r))backfillMeta()}
 };
 }
@@ -818,9 +824,31 @@ if(blob)handleImageBlob(blob,"camera","photo.jpg");
 }
 /* ---------- OCR / files ---------- */
 function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement("script");s.src=src;s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
-async function ocrText(blob){
+let tessWorkerPromise=null;
+function getTessWorker(){
+if(!tessWorkerPromise)tessWorkerPromise=(async()=>{
 if(!window.Tesseract)await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
-const result=await window.Tesseract.recognize(blob,"chi_tra+eng");
+return window.Tesseract.createWorker("chi_tra+eng");
+})().catch(e=>{tessWorkerPromise=null;throw e});
+return tessWorkerPromise;
+}
+function preloadOcr(){getTessWorker().catch(()=>{})}
+async function downscaleForOcr(blob){
+try{
+let bmp=null,w=0,h=0;
+if(window.createImageBitmap){bmp=await createImageBitmap(blob);w=bmp.width;h=bmp.height}
+else{const url=URL.createObjectURL(blob);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});bmp=img;w=img.naturalWidth;h=img.naturalHeight}finally{URL.revokeObjectURL(url)}}
+const max=Math.max(w,h);if(!max||max<=1280){if(bmp&&bmp.close)bmp.close();return blob}
+const scale=1280/max,canvas=document.createElement("canvas");
+canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
+canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
+if(bmp.close)bmp.close();
+return await new Promise(res=>canvas.toBlob(b=>res(b||blob),"image/jpeg",0.85));
+}catch(e){return blob}
+}
+async function ocrText(blob){
+const [worker,small]=await Promise.all([getTessWorker(),downscaleForOcr(blob)]);
+const result=await worker.recognize(small);
 return result.data.text||"";
 }
 function cleanOcrLines(text){
@@ -852,13 +880,13 @@ else info.note=text.trim().slice(0,500);
 return info;
 }
 async function handleImageBlob(blob,source,name){
-const attId="att_"+uid();
-try{await blobPut(attId,blob,name||"")}catch(e){}
 busy(true,t("recognizing"));
+const attId="att_"+uid();
+const putP=blobPut(attId,blob,name||"").catch(()=>{});
 let info={url:"",title:"",watchDate:"",note:""};let ok=true;
 try{const text=await ocrText(blob);info=extractInfo(text,true);if(!text.trim())ok=false}catch(e){ok=false}
 if(!info.title)info.title=photoTitle();
-busy(false);
+await putP;busy(false);
 if(!ok)toast(t("ocrFail"));
 openForm({prefill:Object.assign(info,{source:source,attId:attId,attType:blob.type||"image/jpeg",attName:name||"",savedDate:taipeiToday()})});
 }
@@ -870,23 +898,36 @@ const isPdf=file.type==="application/pdf"||/\.pdf$/i.test(file.name);
 const isTxt=file.type.startsWith("text/")||/\.txt$/i.test(file.name);
 if(!isPdf&&!isTxt){toast(t("unsupported"));return}
 closeCamera();
-const attId="att_"+uid();
-try{await blobPut(attId,file,file.name)}catch(e){}
-let text="";
 busy(true,t("recognizing"));
+const attId="att_"+uid();
+const putP=blobPut(attId,file,file.name).catch(()=>{});
+let text="",pdfThumbId=null;
 try{
 if(isTxt)text=await file.text();
 else{
 if(!window.pdfjsLib){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}
 const buf=await file.arrayBuffer();
 const pdf=await window.pdfjsLib.getDocument({data:buf}).promise;
-for(let i=1;i<=Math.min(pdf.numPages,5);i++){const page=await pdf.getPage(i);const tc=await page.getTextContent();text+=tc.items.map(it=>it.str).join(" ")+"\n"}
+const first=await pdf.getPage(1);
+const thumbP=(async()=>{try{
+const vp0=first.getViewport({scale:1}),scale=320/Math.max(vp0.width,vp0.height);
+const vp=first.getViewport({scale:scale}),canvas=document.createElement("canvas");
+canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);
+await first.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;
+const b=await new Promise(res=>canvas.toBlob(res,"image/jpeg",0.85));
+if(b){pdfThumbId="thumb_"+attId;await blobPut(pdfThumbId,b,"")}
+}catch(e){}})();
+const tc1=await first.getTextContent();text+=tc1.items.map(it=>it.str).join(" ")+"\n";
+const rest=[];
+for(let i=2;i<=Math.min(pdf.numPages,5);i++)rest.push(pdf.getPage(i).then(pg=>pg.getTextContent()).then(tc=>tc.items.map(it=>it.str).join(" ")).catch(()=>""));
+text+=(await Promise.all(rest)).join("\n");
+await thumbP;
 }
 }catch(e){}
-busy(false);
+await putP;busy(false);
 const info=text.trim()?extractInfo(text):{url:"",title:file.name.replace(/\.[^.]+$/,""),watchDate:"",note:""};
 if(!info.title)info.title=file.name.replace(/\.[^.]+$/,"");
-openForm({prefill:Object.assign(info,{source:"file",attId:attId,attType:isPdf?"application/pdf":"text/plain",attName:file.name,savedDate:taipeiToday()})});
+openForm({prefill:Object.assign(info,{source:"file",attId:attId,attType:isPdf?"application/pdf":"text/plain",attName:file.name,thumbId:pdfThumbId,savedDate:taipeiToday()})});
 }
 document.getElementById("albumInput").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)handleFile(f,"album")});
 document.getElementById("fileInput").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)handleFile(f,"file")});
@@ -957,10 +998,18 @@ saveRecords();saveSettings();busy(false);render();toast(t("imported"));backfillM
 });
 /* ---------- init ---------- */
 metaCachePurgeEmpty();
+/* v28: old thumbs may be avatar/logo (source unknown) — refetch social ones */
+let migrated=false;
+for(const r of records){if(!r.url)continue;
+if(r.thumbUrl&&isAvatarImage(r.thumbUrl)){r.thumbUrl="";migrated=true}
+if(r.thumbId&&!r.thumbSrc&&!(r.attType&&r.attType.startsWith("image/")&&r.attId)&&/(instagram\.com|threads\.(com|net)|facebook\.com|fb\.watch|x\.com|twitter\.com)/.test(domainOf(r.url))){r.thumbSuspect=true;migrated=true}}
+if(migrated)saveRecords();
 render();
 backfillMeta();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")backfillMeta()});
 window.addEventListener("pageshow",()=>backfillMeta());
+if(window.requestIdleCallback)requestIdleCallback(()=>preloadOcr(),{timeout:4000});
+else setTimeout(preloadOcr,2500);
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
 window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
 }
