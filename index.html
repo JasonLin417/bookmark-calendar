@@ -578,7 +578,7 @@ let sx=0,sy=0,active=false,fired=false,armed=false,disarmTimer=null,pressTimer=n
 function armNative(){if(armed)return;armed=true;clearTimeout(disarmTimer);nativeLabel.classList.add("armed");fab.style.transform="scale(1.12)";if(typeof haptic==="function")haptic()}
 function disarmNative(){armed=false;clearTimeout(disarmTimer);nativeLabel.classList.remove("armed");fab.style.transform=""}
 nativeLabel.addEventListener("click",()=>{setTimeout(disarmNative,50)});
-function startPress(x,y){sx=x;sy=y;active=true;fired=false;moved=false;startAt=Date.now();disarmNative();clearTimeout(pressTimer);pressTimer=setTimeout(()=>{if(active&&!moved)armNative()},500)}
+function startPress(x,y){sx=x;sy=y;active=true;fired=false;moved=false;startAt=Date.now();disarmNative();clearTimeout(pressTimer);pressTimer=setTimeout(()=>{if(active&&!moved)armNative()},1000)}
 function movePress(x,y){if(!active||fired)return;if(Math.hypot(x-sx,y-sy)>12){moved=true;clearTimeout(pressTimer);if(armed)disarmNative()}}
 function finishPress(){
 if(!active||fired)return;fired=true;active=false;clearTimeout(pressTimer);
