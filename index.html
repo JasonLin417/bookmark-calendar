@@ -70,6 +70,15 @@ main{padding:6px 16px 20px;max-width:640px;margin:0 auto;animation:fadeIn .22s e
 .card.deleting{opacity:0}
 .thumb{width:64px;height:64px;border-radius:14px;flex:none;object-fit:cover;background:var(--surface2)}
 .thumbBlock{width:64px;height:64px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:800}
+.thumbLoading{width:64px;height:64px;border-radius:14px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:linear-gradient(110deg,var(--surface2) 30%,var(--accentSoft) 50%,var(--surface2) 70%);background-size:200% 100%;color:var(--muted);font-size:11px;font-weight:700;animation:shimmer 1.6s ease-in-out infinite}
+.recognizing{display:inline-flex;align-items:center;gap:2px;color:var(--accent);font-weight:700;animation:recogPulse 1.4s ease-in-out infinite}
+.recognizing .dots{display:inline-flex;gap:2px;margin-left:2px}
+.recognizing .dots i{width:4px;height:4px;border-radius:50%;background:var(--accent);animation:dotPulse 1.2s ease-in-out infinite}
+.recognizing .dots i:nth-child(2){animation-delay:.2s}.recognizing .dots i:nth-child(3){animation-delay:.4s}
+@keyframes shimmer{0%{background-position:120% 0}100%{background-position:-80% 0}}
+@keyframes recogPulse{0%,100%{opacity:.55}50%{opacity:1}}
+@keyframes dotPulse{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
+@media (prefers-reduced-motion:reduce){.thumbLoading,.recognizing,.recognizing .dots i{animation:none}}
 .cardBody{flex:1;min-width:0}
 .cardTitle{font-weight:700;font-size:15px;line-height:1.35;display:flex;gap:7px;align-items:flex-start;word-break:break-word}
 .cardTitle .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;margin-top:6px}
@@ -275,12 +284,14 @@ if(mq.addEventListener)mq.addEventListener("change",()=>{if(settings.appearance=
 function sorted(list){return list.slice().sort((a,b)=>(b.savedDate||"").localeCompare(a.savedDate||"")||(b.createdAt||0)-(a.createdAt||0))}
 function domainOf(url){try{return new URL(url).hostname.replace(/^www\./,"")}catch(e){return ""}}
 function timeOf(r){if(!r.createdAt)return t("dateFmt")(r.savedDate||"");try{return new Intl.DateTimeFormat("en-GB",{timeZone:"Asia/Taipei",hour:"2-digit",minute:"2-digit",hour12:false}).format(new Date(r.createdAt))}catch(e){return t("dateFmt")(r.savedDate||"")}}
+const metaLoading=new Set();
+function recognizingHTML(){return '<span class="recognizing" role="status">'+esc(t("recognizing").replace(/[…\.]+$/,""))+'<span class="dots"><i></i><i></i><i></i></span></span>'}
 function cardHTML(r){
 const srcLab=r.source&&r.source!=="manual"?'<span>'+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span>":"";
 const sub=r.note?'<div class="cardNote">'+esc(r.note)+"</div>":(r.url?'<div class="cardDomain">'+esc(domainOf(r.url))+"</div>":"");
 return '<div class="cardWrap" data-wrap="'+r.id+'"><div class="cardBg"><div class="favSide">'+STAR_SVG+'</div><button class="delSide" data-delbg="'+r.id+'">'+esc(t("del"))+'</button></div>'
 +'<article class="card" data-card="'+r.id+'"><div class="cardTop">'
-+'<div class="thumbSlot" data-thumb="'+r.id+'"><div class="thumbBlock" style="background:'+tagColor(r.tag)+'">'+esc((tagName(r.tag)||"?").charAt(0))+"</div></div>"
++'<div class="thumbSlot" data-thumb="'+r.id+'">'+((r.url&&metaLoading.has(r.id)&&!r.thumbId&&!r.thumbUrl)?'<div class="thumbLoading">'+recognizingHTML()+'</div>':'<div class="thumbBlock" style="background:'+tagColor(r.tag)+'">'+esc((tagName(r.tag)||"?").charAt(0))+'</div>')+"</div>"
 +'<div class="cardBody"><div class="cardTitle"><i class="dot"></i><span>'+esc(r.title||r.url||tagName(r.tag))+"</span></div>"
 +sub
 +'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+srcLab+"</div>"
@@ -504,6 +515,14 @@ const meta={title:j.title?String(j.title).trim():"",image:j.thumbnail_url||""};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
+async function metaScreenshot(url){
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=true&audio=false&video=false&iframe=false&palette=false",14000);
+const d=(j&&j.data)||{};
+const shot=d.screenshot?(typeof d.screenshot==="string"?d.screenshot:(d.screenshot.url||"")):"";
+const img=shot||(d.image?(typeof d.image==="string"?d.image:(d.image.url||"")):"");
+if(!img)throw new Error("empty");
+return {title:d.title?String(d.title).trim():"",image:img};
+}
 async function fetchMeta(url){
 const meta={title:"",image:""};
 const yt=youtubeId(url);if(yt)meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";
@@ -518,6 +537,9 @@ pending--;check();
 }).catch(()=>{pending--;check()}));
 setTimeout(done,6500);
 });
+if(!meta.image){
+try{const shot=await metaScreenshot(url);if(shot.image)meta.image=shot.image;if(!meta.title&&shot.title)meta.title=shot.title}catch(e){}
+}
 return meta;
 }
 async function cacheThumb(r,imageUrl){
@@ -542,13 +564,15 @@ async function worker(){
 while(idx<queue.length){
 const r=queue[idx++];if(!needsMeta(r))continue;
 metaSessionTries[r.id]=(metaSessionTries[r.id]||0)+1;
+metaLoading.add(r.id);render(true);
 let changed=false;
 try{const meta=await fetchMeta(r.url);
 if(meta.title&&(!r.title||r.title===r.url)){r.title=meta.title;changed=true}
 if(meta.image&&!r.thumbId&&!r.thumbUrl){await cacheThumb(r,meta.image);changed=true}
 }catch(e){}
+metaLoading.delete(r.id);
 delete r.metaTriedAt;saveRecords();
-if(changed)render(true);
+render(true);
 }
 }
 await Promise.all([worker(),worker(),worker()]);
@@ -581,7 +605,7 @@ const urlInput=root.querySelector("#fUrl"),titleInput=root.querySelector("#fTitl
 function runPrefetch(){
 let u=urlInput.value.trim();if(u&&!/^https?:\/\//i.test(u))u="https://"+u;
 if(!u||!/\./.test(u)||u===prefetchUrl)return;
-prefetchUrl=u;prefetchMeta=null;if(metaState)metaState.textContent="…";
+prefetchUrl=u;prefetchMeta=null;if(metaState)metaState.innerHTML=recognizingHTML();
 fetchMeta(u).then(meta=>{
 if(prefetchUrl!==u)return;prefetchMeta=meta;
 if(metaState)metaState.textContent=meta.image?"✓":"";
@@ -604,7 +628,7 @@ let title=root.querySelector("#fTitle").value.trim();
 const note=root.querySelector("#fNote").value.trim();
 const savedDate=root.querySelector("#fSaved").value||taipeiToday();
 const watchDate=root.querySelector("#fWatch").value||"";
-busy(true,"…");
+busy(true,t("recognizing"));
 let meta={title:"",image:""};
 if(url&&prefetchMeta&&prefetchUrl===url)meta=prefetchMeta;
 else if(url&&(!title||title===url||!rec||rec.url!==url||!(rec.thumbId||rec.thumbUrl)))meta=await fetchMeta(url);
@@ -612,8 +636,12 @@ if((!title||title===url)&&meta.title)title=meta.title;
 let r;
 if(rec){if(rec.url!==url){await blobDel(rec.thumbId);rec.thumbId=null;rec.thumbUrl="";delete rec.metaTriedAt}Object.assign(rec,{url,title,note,tag,savedDate,watchDate});r=rec}
 else{r={id:uid(),url,title,note,tag,savedDate,watchDate,seen:false,fav:false,source:source,attId:pre.attId||null,attType:pre.attType||"",attName:pre.attName||"",thumbId:null,thumbUrl:"",createdAt:Date.now()};records.push(r)}
-saveRecords();busy(false);close();render();toast(t("saved"));
-if(meta.image&&!r.thumbId)cacheThumb(r,meta.image).then(()=>render(true));
+saveRecords();busy(false);close();
+if(url&&!r.thumbId&&!r.thumbUrl&&!(r.attType&&r.attType.startsWith("image/")&&r.attId))metaLoading.add(r.id);
+render();toast(t("saved"));
+if(meta.image&&!r.thumbId)cacheThumb(r,meta.image).then(()=>{metaLoading.delete(r.id);render(true)});
+else if(url&&!r.thumbId&&!r.thumbUrl){fetchMeta(url).then(async m=>{if(m.title&&(!r.title||r.title===url))r.title=m.title;if(m.image)await cacheThumb(r,m.image);saveRecords()}).catch(()=>{}).finally(()=>{metaLoading.delete(r.id);render(true)})}
+else metaLoading.delete(r.id);
 };
 }
 /* ---------- FAB: single tap manual add (delayed) / double-tap second tap lands on invisible label -> iPhone native menu ---------- */
