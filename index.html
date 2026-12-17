@@ -8,6 +8,12 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="連結日曆">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
+<link rel="preconnect" href="https://tessdata.projectnaptha.com" crossorigin>
+<link rel="dns-prefetch" href="https://cdn.jsdelivr.net">
+<link rel="dns-prefetch" href="https://cdnjs.cloudflare.com">
+<link rel="dns-prefetch" href="https://tessdata.projectnaptha.com">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
@@ -89,6 +95,8 @@ main{padding:6px 16px 20px;max-width:640px;margin:0 auto;animation:fadeIn .22s e
 .watchMeta svg{width:15px;height:15px;display:block}
 .tagPill{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accentSoft)}
 .tagPill i{width:7px;height:7px;border-radius:50%;display:block}
+.cardSourceRow{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);margin-top:5px}
+.cardSourceRow svg{width:16px;height:16px;display:block;flex:none}
 .cardNote{font-size:13px;color:var(--muted);margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .cardActions{display:flex;gap:2px;justify-content:flex-end;align-items:center;margin-top:10px;padding:2px 0 4px;border-top:1px solid var(--border)}
 .cardActions button{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted);background:transparent;transition:color .2s,transform .15s}
@@ -233,6 +241,8 @@ const LAYERS_SVG=svgIcon('<path d="M12 3.5 21 8l-9 4.5L3 8z"/><path d="M3.5 12.5
 const TAG_SVG=svgIcon('<path d="M3.5 12.5v-8a1 1 0 0 1 1-1h8L21 12l-8.5 8.5z"/><circle cx="8" cy="8" r="1.4"/>',1.8);
 const PERSON_SVG=svgIcon('<circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.6 3.6-5.4 7-5.4s6.2 1.8 7 5.4"/>',1.8);
 const EYE_SVG=svgIcon('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>',1.8);
+const IMG_SVG=svgIcon('<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m5 17 4.5-4.5 3 3L16 12l3 3"/>',1.8);
+const FILE_SVG=svgIcon('<path d="M7 3.5h6L18 8v12a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5A1 1 0 0 1 7 3.5z"/><path d="M13 3.5V8h5"/>',1.8);
 const CHEV_L_SVG=svgIcon('<path d="M14.5 5 8 12l6.5 7"/>',2);
 const CHEV_R_SVG=svgIcon('<path d="M9.5 5 16 12l-6.5 7"/>',2);
 const DEFAULT_TAGS=[{id:"study",color:"#5B84A8"},{id:"work",color:"#C96F4A"},{id:"life",color:"#7A9271"},{id:"fun",color:"#D17A8C"},{id:"other",color:"#8A6BB8"}];
@@ -254,6 +264,15 @@ function t(k){const d=I18N[settings.lang]||I18N["zh-Hant"];return d[k]!==undefin
 function saveRecords(){try{localStorage.setItem("lc_records",JSON.stringify(records))}catch(e){}}
 function saveSettings(){try{localStorage.setItem("lc_settings",JSON.stringify(settings))}catch(e){}}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,9)}
+/* Every record must have a unique string id: card handlers look records up
+   by data-id at click time, so a missing/duplicated id (e.g. from an
+   imported backup) would make several cards open the same record. */
+function normalizeRecordIds(){const seen=new Set();let changed=false;
+for(const r of records){if(!r||typeof r!=="object")continue;
+if(typeof r.id!=="string"||!r.id||seen.has(r.id)){r.id=uid();changed=true}
+seen.add(r.id)}
+return changed}
+function recordById(id){return records.find(x=>x.id===id)||null}
 function taipeiToday(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}catch(e){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")}}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function tagColor(tag){const d=DEFAULT_TAGS.find(x=>x.id===tag);if(d)return d.color;let h=0;for(const c of String(tag))h=(h*31+c.charCodeAt(0))>>>0;return CUSTOM_COLORS[h%CUSTOM_COLORS.length]}
@@ -271,8 +290,11 @@ document.addEventListener("pointerdown",e=>{if(e.target.closest("button,.chip,.d
 let dbPromise=null;
 function idb(){if(dbPromise)return dbPromise;dbPromise=new Promise((res,rej)=>{const rq=indexedDB.open("link-calendar-web",1);rq.onupgradeneeded=()=>{rq.result.createObjectStore("blobs")};rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)});return dbPromise}
 async function blobPut(key,blob,name){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction("blobs","readwrite");tx.objectStore("blobs").put({blob:blob,type:blob.type,name:name||""},key);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
-async function blobGet(key){if(!key)return null;const db=await idb();return new Promise((res,rej)=>{const rq=db.transaction("blobs").objectStore("blobs").get(key);rq.onsuccess=()=>res(rq.result||null);rq.onerror=()=>rej(rq.error)})}
-async function blobDel(key){if(!key)return;try{const db=await idb();db.transaction("blobs","readwrite").objectStore("blobs").delete(key)}catch(e){}}
+const pendingBlobPuts=new Map();
+const failedThumbIds=new Set();
+function trackBlobPut(key,promise){const p=Promise.resolve(promise).catch(()=>{});pendingBlobPuts.set(key,p);p.finally(()=>{if(pendingBlobPuts.get(key)===p)pendingBlobPuts.delete(key);if(records.some(r=>r.attId===key||r.thumbId===key))hydrateThumbs(document).catch(()=>{})});return p}
+async function blobGet(key){if(!key)return null;if(pendingBlobPuts.has(key))await pendingBlobPuts.get(key);const db=await idb();return new Promise((res,rej)=>{const rq=db.transaction("blobs").objectStore("blobs").get(key);rq.onsuccess=()=>res(rq.result||null);rq.onerror=()=>rej(rq.error)})}
+async function blobDel(key){if(!key)return;if(pendingBlobPuts.has(key))await pendingBlobPuts.get(key);try{const db=await idb();db.transaction("blobs","readwrite").objectStore("blobs").delete(key)}catch(e){}}
 async function blobKeys(){const db=await idb();return new Promise((res,rej)=>{const rq=db.transaction("blobs").objectStore("blobs").getAllKeys();rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)})}
 const objectURLs=new Map();
 async function blobURL(key){if(!key)return null;if(objectURLs.has(key))return objectURLs.get(key);const rec=await blobGet(key);if(!rec)return null;const u=URL.createObjectURL(rec.blob);objectURLs.set(key,u);return u}
@@ -306,33 +328,60 @@ const common=words.filter(w=>OCR_COMMON_WORDS.has(w)).length;
 if(common>=3&&common/Math.max(words.length,1)>=0.5)return true;
 return false}
 function isGarbledText(txt){const t=String(txt||"").trim();if(!t)return false;
-if(/^(相簿照片|写真|앨범 사진|Album photo)\b/.test(t))return false;
 return !t.split(/\n+/).some(isGoodOcrLine)}
-function photoTitle(){const m={"zh-Hant":"相簿照片","ja":"写真","ko":"앨범 사진","en-US":"Album photo","en-GB":"Album photo"};
-return (m[settings.lang]||m["zh-Hant"])+" "+taipeiToday().replace(/-/g,"/")}
+/* 拍照/相簿/檔案沒有辨識到文字時，標題統一只顯示日期（2026/12/17）。 */
+function isAttachmentSource(source){return source==="album"||source==="camera"||source==="file"}
+function isOldPhotoTitle(txt){return /^(相簿照片|写真|앨범 사진|Album photo)(\s+\d{4}[\/-]\d{1,2}[\/-]\d{1,2})?$/.test(String(txt||"").trim())}
+function isDateTitle(txt){return /^\d{4}\/\d{2}\/\d{2}$/.test(String(txt||"").trim())}
+function dateTitle(dateStr){const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateStr||""));
+return m?m[1]+"/"+m[2]+"/"+m[3]:taipeiToday().replace(/-/g,"/")}
+function recordDateTitle(r){
+if(r&&/^\d{4}-\d{2}-\d{2}$/.test(r.savedDate||""))return dateTitle(r.savedDate);
+if(r&&r.createdAt){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Taipei",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(r.createdAt)).replace(/-/g,"/")}catch(e){}}
+return dateTitle(taipeiToday())}
+function isNoTextRecord(r){
+if(!r||!isAttachmentSource(r.source))return false;
+const title=String(r.title||"").trim();
+if(!title||isOldPhotoTitle(title)||isDateTitle(title))return true;
+const imageFile=r.source==="file"&&String(r.attType||"").startsWith("image/");
+if(r.source==="album"||r.source==="camera"||imageFile)return isGarbledText(title);
+/* 檔案擷取不到文字時舊版用檔名當標題、備註留空；這種才算沒文字，
+   使用者自己改過的標題（與檔名不同）保留。 */
+const base=String(r.attName||"").replace(/\.[^.]+$/,"");
+return !!base&&title===base&&!String(r.note||"").trim()}
+function normalizeNoTextTitles(){let changed=false;
+for(const r of records){if(!isNoTextRecord(r))continue;
+const dt=recordDateTitle(r);
+if(r.title!==dt){r.title=dt;changed=true}
+if(r.titleAuto!==true){r.titleAuto=true;changed=true}}
+return changed}
 function displayTitleHTML(r){
 if(r.url&&metaLoading.has(r.id)&&isUrlTitle(r))return recognizingHTML();
+if(isNoTextRecord(r))return esc(recordDateTitle(r));
 if(r.url&&isUrlTitle(r))return esc(siteName(r.url));
-if((r.source==="album"||r.source==="camera")&&isGarbledText(r.title))return esc(photoTitle());
 return esc(r.title||tagName(r.tag))}
 function recognizingHTML(){return '<span class="recognizing" role="status">'+esc(t("recognizing").replace(/[…\.]+$/,""))+'<span class="dots"><i></i><i></i><i></i></span></span>'}
 function cardHTML(r){
 const srcLab=r.source&&r.source!=="manual"?'<span>'+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span>":"";
-const noteTxt=(r.source==="album"||r.source==="camera")?String(r.note||"").split(/\n+/).filter(isGoodOcrLine).join("\n"):r.note;
+const noteTxt=(r.source==="album"||r.source==="camera"||(r.source==="file"&&String(r.attType||"").startsWith("image/")))?String(r.note||"").split(/\n+/).filter(isGoodOcrLine).join("\n"):r.note;
 const sub=noteTxt?'<div class="cardNote">'+esc(noteTxt)+"</div>":(r.url?'<div class="cardDomain">'+esc(domainOf(r.url))+"</div>":"");
-return '<div class="cardWrap" data-wrap="'+r.id+'"><div class="cardBg"><div class="favSide">'+STAR_SVG+'</div><button class="delSide" data-delbg="'+r.id+'">'+esc(t("del"))+'</button></div>'
-+'<article class="card" data-card="'+r.id+'"><div class="cardTop">'
-+'<div class="thumbSlot" data-thumb="'+r.id+'">'+((r.url&&metaLoading.has(r.id)&&!r.thumbId&&!r.thumbUrl)?'<div class="thumbLoading">'+recognizingHTML()+'</div>':'<div class="thumbBlock" style="background:'+tagColor(r.tag)+'">'+esc((tagName(r.tag)||"?").charAt(0))+'</div>')+"</div>"
-+'<div class="cardBody"><div class="cardTitle"><i class="dot"></i><span>'+displayTitleHTML(r)+"</span></div>"
+return '<div class="cardWrap" data-wrap="'+esc(r.id)+'"><div class="cardBg"><div class="favSide">'+STAR_SVG+'</div><button class="delSide" data-delbg="'+esc(r.id)+'">'+esc(t("del"))+'</button></div>'
++'<article class="card" data-card="'+esc(r.id)+'"><div class="cardTop">'
++'<div class="thumbSlot" data-thumb="'+esc(r.id)+'">'+((r.url&&metaLoading.has(r.id)&&!r.thumbId&&!r.thumbUrl)?'<div class="thumbLoading">'+recognizingHTML()+'</div>':'<div class="thumbBlock" style="background:'+tagColor(r.tag)+'">'+esc((tagName(r.tag)||"?").charAt(0))+'</div>')+"</div>"
++(isNoTextRecord(r)
+?'<div class="cardBody"><div class="cardTitle"><i class="dot"></i><span>'+esc(recordDateTitle(r))+"</span></div>"
++'<div class="cardSourceRow">'+(r.source==="camera"?CAM_SVG:r.source==="file"?FILE_SVG:IMG_SVG)+"<span>"+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span></div>"
++'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+"</div>"
+:'<div class="cardBody"><div class="cardTitle"><i class="dot"></i><span>'+displayTitleHTML(r)+"</span></div>"
 +sub
-+'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+srcLab+"</div>"
++'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+srcLab+"</div>")
 +"</div></div>"
 +'<div class="cardActions">'
-+'<button data-act="seen" data-id="'+r.id+'" class="seenBtn'+(r.seen?" on":"")+'" aria-pressed="'+(r.seen?"true":"false")+'" aria-label="'+esc(r.seen?t("seen"):t("markSeen"))+'" title="'+esc(r.seen?t("seen"):t("markSeen"))+'">'+(r.seen?CHECK_ON_SVG:CHECK_SVG)+"</button>"
-+'<button data-act="fav" data-id="'+r.id+'" class="'+(r.fav?"favOn":"")+'" aria-label="'+esc(t("fav"))+'" title="'+esc(t("fav"))+'">'+STAR_SVG+"</button>"
-+(r.url?'<button data-act="copy" data-id="'+r.id+'" aria-label="'+esc(t("copy"))+'" title="'+esc(t("copy"))+'">'+COPY_SVG+"</button>":"")
-+'<button data-act="edit" data-id="'+r.id+'" aria-label="'+esc(t("edit"))+'" title="'+esc(t("edit"))+'">'+PENCIL_SVG+"</button>"
-+'<button data-act="del" data-id="'+r.id+'" aria-label="'+esc(t("del"))+'" title="'+esc(t("del"))+'">'+TRASH_SVG+"</button>"
++'<button data-act="seen" data-id="'+esc(r.id)+'" class="seenBtn'+(r.seen?" on":"")+'" aria-pressed="'+(r.seen?"true":"false")+'" aria-label="'+esc(r.seen?t("seen"):t("markSeen"))+'" title="'+esc(r.seen?t("seen"):t("markSeen"))+'">'+(r.seen?CHECK_ON_SVG:CHECK_SVG)+"</button>"
++'<button data-act="fav" data-id="'+esc(r.id)+'" class="'+(r.fav?"favOn":"")+'" aria-label="'+esc(t("fav"))+'" title="'+esc(t("fav"))+'">'+STAR_SVG+"</button>"
++(r.url?'<button data-act="copy" data-id="'+esc(r.id)+'" aria-label="'+esc(t("copy"))+'" title="'+esc(t("copy"))+'">'+COPY_SVG+"</button>":"")
++'<button data-act="edit" data-id="'+esc(r.id)+'" aria-label="'+esc(t("edit"))+'" title="'+esc(t("edit"))+'">'+PENCIL_SVG+"</button>"
++'<button data-act="del" data-id="'+esc(r.id)+'" aria-label="'+esc(t("del"))+'" title="'+esc(t("del"))+'">'+TRASH_SVG+"</button>"
 +"</div></article></div>";
 }
 function listHTML(list){return list.length?sorted(list).map(cardHTML).join(""):'<div class="empty">'+esc(t("empty"))+"</div>"}
@@ -462,17 +511,32 @@ const ex=v.querySelector("#exportBtn");if(ex)ex.onclick=exportJSON;
 const im=v.querySelector("#importBtn");if(im)im.onclick=()=>document.getElementById("importInput").click();
 }
 /* ---------- cards ---------- */
+let suppressCardClick={id:null,until:0};
 function bindCards(v){
-v.querySelectorAll("[data-act]").forEach(b=>b.addEventListener("click",e=>{e.stopPropagation();cardAction(b.dataset.act,b.dataset.id,b)}));
-v.querySelectorAll("[data-delbg]").forEach(b=>b.addEventListener("click",()=>{const r=records.find(x=>x.id===b.dataset.delbg);if(r)confirmDelete(r)}));
+/* One delegated listener on the persistent #view container. The record id
+   is read from the tapped element's dataset at click time and looked up
+   fresh, so re-renders/re-sorts can never leave a handler pointing at a
+   stale record (e.g. the newest card) instead of the tapped one. */
+if(!v.dataset.cardsBound){v.dataset.cardsBound="1";
+v.addEventListener("click",e=>{
+const actBtn=e.target.closest("[data-act]");
+if(actBtn){e.stopPropagation();cardAction(actBtn.dataset.act,actBtn.dataset.id,actBtn);return}
+const delBtn=e.target.closest("[data-delbg]");
+if(delBtn){const r=recordById(delBtn.dataset.delbg);if(r)confirmDelete(r);return}
+const cardEl=e.target.closest("[data-card]");
+if(!cardEl)return;
+if(suppressCardClick.id===cardEl.dataset.card&&Date.now()<suppressCardClick.until)return;
+const r=recordById(cardEl.dataset.card);
+if(r)openRecord(r);
+});}
 v.querySelectorAll("[data-card]").forEach(card=>bindCardSwipe(card));
 }
 function cardAction(act,id,btn){
-const r=records.find(x=>x.id===id);if(!r)return;
+const r=recordById(id);if(!r)return;
 if(act==="seen"){r.seen=!r.seen;saveRecords();render(true)}
 else if(act==="fav"){r.fav=!r.fav;saveRecords();render(true)}
 else if(act==="copy"){copyText(r.url||"")}
-else if(act==="edit"){openForm({record:r})}
+else if(act==="edit"){openForm({recordId:r.id})}
 else if(act==="del"){confirmDelete(r)}
 }
 async function copyText(s){try{await navigator.clipboard.writeText(s);toast(t("copied"))}catch(e){const ta=document.createElement("textarea");ta.value=s;document.body.appendChild(ta);ta.select();try{document.execCommand("copy");toast(t("copied"))}catch(err){}ta.remove()}}
@@ -482,18 +546,21 @@ card.addEventListener("pointerdown",e=>{if(e.target.closest("[data-act]"))return
 card.addEventListener("pointermove",e=>{if(!dragging)return;const mx=e.clientX-sx,my=e.clientY-sy;if(Math.abs(my)>Math.abs(mx)&&Math.abs(mx)<8)return;dx=Math.max(-96,Math.min(96,mx+(open?-96:0)));if(Math.abs(mx)>6)moved=true;card.style.transform="translateX("+dx+"px)"});
 function end(e){
 if(!dragging)return;dragging=false;card.style.transition="";
-const r=records.find(x=>x.id===card.dataset.card);
-if(dx>64&&r){r.fav=!r.fav;saveRecords();open=false;card.style.transform="";setTimeout(()=>render(true),160);return}
-if(dx<-56){open=true;card.style.transform="translateX(-96px)";return}
+const r=recordById(card.dataset.card);
+if(dx>64&&r){suppressCardClick={id:card.dataset.card,until:Date.now()+500};r.fav=!r.fav;saveRecords();open=false;card.style.transform="";setTimeout(()=>render(true),160);return}
+if(dx<-56){suppressCardClick={id:card.dataset.card,until:Date.now()+500};open=true;card.style.transform="translateX(-96px)";return}
+if(moved)suppressCardClick={id:card.dataset.card,until:Date.now()+500};
 open=false;card.style.transform="";
-if(!moved&&e.type==="pointerup"&&r&&!e.target.closest("[data-act]"))openRecord(r);
+/* Opening is handled by the delegated click listener in bindCards, which
+   reads data-card from the actually-tapped card at click time. */
 }
 card.addEventListener("pointerup",end);
 card.addEventListener("pointercancel",end);
 }
 function openRecord(r){
-if(r.attId){openViewer(r);return}
-if(r.url)window.open(r.url,"_blank","noopener");
+const cur=recordById(r&&r.id)||r;if(!cur)return;
+if(cur.attId){openViewer(cur);return}
+if(cur.url)window.open(cur.url,"_blank","noopener");
 }
 function confirmDelete(r){
 const root=document.getElementById("modalRoot");
@@ -503,10 +570,12 @@ root.innerHTML='<div class="overlay center" id="delOverlay"><div class="confirmB
 const close=()=>{root.innerHTML=""};
 root.querySelector("#delOverlay").addEventListener("click",e=>{if(e.target.id==="delOverlay")close()});
 root.querySelector("#delCancel").onclick=close;
-root.querySelector("#delYes").onclick=()=>{close();deleteRecord(r)};
+root.querySelector("#delYes").dataset.id=r.id;
+root.querySelector("#delYes").onclick=e=>{close();const cur=recordById(e.currentTarget.dataset.id);if(cur)deleteRecord(cur)};
 }
 async function deleteRecord(r){
-const wrap=document.querySelector('[data-wrap="'+r.id+'"]');
+r=recordById(r&&r.id)||r;if(!r)return;
+const wrap=document.querySelector('[data-wrap="'+CSS.escape(r.id)+'"]');
 if(wrap){const card=wrap.querySelector(".card");card.classList.add("deleting");wrap.style.transition="height .32s ease,margin .32s ease,opacity .32s ease";wrap.style.height=wrap.offsetHeight+"px";requestAnimationFrame(()=>{wrap.style.height="0";wrap.style.marginBottom="0";wrap.style.opacity="0"});await new Promise(res=>setTimeout(res,340))}
 records=records.filter(x=>x.id!==r.id);saveRecords();
 await blobDel(r.attId);await blobDel(r.thumbId);
@@ -515,16 +584,93 @@ render();toast(t("deleted"));
 /* ---------- metadata fetch (best effort, CORS may block) ---------- */
 function youtubeId(url){const m=String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:null}
 function isAvatarImage(u){return !!u&&/profile_images|\/profile\/|profile_banners|avatar|_normal\.|favicon|logo/i.test(String(u))}
-function cleanMetaImage(u){return u&&!isAvatarImage(u)?u:""}
+function isSmallIconImage(u){
+const s=String(u||"");
+if(!s||s.startsWith("data:")||/\.svg(\?|#|$)/i.test(s))return true;
+if(/favicon|apple-touch-icon|sprite|placeholder|tracking|pixel|emoji|badge|button|spinner|loading/i.test(s))return true;
+const dim=s.match(/(?:^|[._\/-])(\d{2,4})x(\d{2,4})(?=[._\/?#]|$)/i);
+if(dim&&+dim[1]<200&&+dim[2]<200)return true;
+try{const q=new URL(s,"https://x.invalid").searchParams;
+for(const k of ["w","width","h","height","size","s"]){const v=parseInt(q.get(k)||"",10);if(v>0&&v<200)return true}
+const stp=q.get("stp")||"";const sm=stp.match(/s(\d+)x(\d+)/);if(sm&&+sm[1]<200&&+sm[2]<200)return true;
+}catch(e){}
+return false;
+}
+function cleanMetaImage(u){return u&&!isAvatarImage(u)&&!isSmallIconImage(u)?u:""}
 function fetchJson(url,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||5000);
 return fetch(url,{signal:ctl.signal}).then(r=>{clearTimeout(to);if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{clearTimeout(to);throw e})}
 function parseMetaHtml(html,url){
 const doc=new DOMParser().parseFromString(html,"text/html");
 const og=q=>{const el=doc.querySelector('meta[property="'+q+'"],meta[name="'+q+'"]');return el?el.getAttribute("content")||"":""};
-const meta={title:og("og:title")||og("twitter:title")||(doc.title||"").trim(),image:cleanMetaImage(og("og:image"))||cleanMetaImage(og("twitter:image"))||cleanMetaImage(og("og:image:secure_url"))||""};
-if(!meta.image){const imgs=[...doc.querySelectorAll("img[src]")].map(im=>im.getAttribute("src")||"").filter(src=>src&&!isAvatarImage(src));
-meta.image=imgs.find(src=>/scontent|cdninstagram|pbs\.twimg|tiktokcdn|fbcdn/i.test(src))||imgs[0]||""}
-if(meta.image){try{meta.image=new URL(meta.image,url).href}catch(e){}}
+const title=og("og:title")||og("twitter:title")||(doc.title||"").trim();
+/* Content-image extraction: collect every plausible image in the page,
+   score it, and keep the best post/content image — never avatar/logo/icon. */
+const cands=[];
+const abs=u=>{try{return new URL(String(u).replace(/&amp;/g,"&"),url).href}catch(e){return ""}};
+const add=(u,score,w,h)=>{
+u=abs(u);if(!u||isAvatarImage(u)||isSmallIconImage(u))return;
+w=+w||0;h=+h||0;
+if(w&&h&&w<200&&h<200)return;
+if(w&&!h&&w<100)return;
+let sc=score;
+if(/scontent|cdninstagram|pbs\.twimg|fbcdn|tiktokcdn|ytimg|i\.ytimg/i.test(u))sc+=120; /* post media CDN */
+if(/\/(media|photos?|images?|uploads?|content|post|article|hero|cover)\//i.test(u))sc+=25;
+if(/profile|avatar|logo|icon|sprite|placeholder|emoji|badge/i.test(u))sc-=200;
+const area=w*h;if(area)sc+=Math.min(60,Math.log10(area)*10);
+const dim=u.match(/(?:^|[._\/-])(\d{2,4})x(\d{2,4})(?=[._\/?#]|$)/i);
+if(dim)sc+=Math.min(50,(+dim[1]*+dim[2])/20000);
+cands.push({url:u,score:sc});
+};
+const metas=q=>[...doc.querySelectorAll(q)].map(el=>el.getAttribute("content")||"").filter(Boolean);
+const ogW=+og("og:image:width")||0,ogH=+og("og:image:height")||0;
+metas('meta[property="og:image"],meta[property="og:image:secure_url"],meta[property="og:image:url"]').forEach(u=>add(u,90,ogW,ogH));
+metas('meta[name="twitter:image"],meta[property="twitter:image"],meta[name="twitter:image:src"]').forEach(u=>add(u,88));
+metas('meta[itemprop="image"],meta[itemprop="thumbnailUrl"],meta[name="thumbnail"],meta[property="article:image"]').forEach(u=>add(u,70));
+[...doc.querySelectorAll('link[rel="image_src"]')].forEach(el=>add(el.getAttribute("href"),75));
+/* JSON-LD: image / thumbnailUrl / primaryImageOfPage / associatedMedia, nested */
+const ldWalk=(o,depth)=>{
+if(!o||depth>6)return;
+if(Array.isArray(o)){o.forEach(x=>ldWalk(x,depth+1));return}
+if(typeof o!=="object")return;
+for(const k of ["image","thumbnailUrl","primaryImageOfPage","associatedMedia","contentUrl","url"]){
+const v=o[k];
+if(typeof v==="string"&&/\.(jpe?g|png|webp|gif|avif)(\?|#|$)|scontent|cdninstagram|pbs\.twimg|fbcdn/i.test(v))add(v,k==="image"?85:65,o.width,o.height);
+else if(v&&typeof v==="object")ldWalk(v,depth+1);
+}
+for(const k of Object.keys(o)){if(!["image","thumbnailUrl","primaryImageOfPage","associatedMedia"].includes(k))ldWalk(o[k],depth+1)}
+};
+[...doc.querySelectorAll('script[type="application/ld+json"]')].forEach(el=>{try{ldWalk(JSON.parse(el.textContent),0)}catch(e){}});
+/* srcset: take the largest candidate */
+const srcsetBest=ss=>{
+let best="",bestW=0;
+for(const part of String(ss||"").split(",")){
+const bits=part.trim().split(/\s+/);if(!bits[0])continue;
+const d=bits[1]||"";const w=d.endsWith("w")?parseInt(d,10):(d.endsWith("x")?parseFloat(d)*400:0);
+if(w>=bestW){bestW=w;best=bits[0]}
+}
+return {url:best,w:bestW};
+};
+[...doc.querySelectorAll("img")].forEach(im=>{
+const w=+im.getAttribute("width")||0,h=+im.getAttribute("height")||0;
+const alt=(im.getAttribute("alt")||"")+" "+(im.getAttribute("class")||"");
+const bonus=/avatar|profile|logo|icon/i.test(alt)?-200:0;
+for(const attr of ["src","data-src","data-original","data-lazy-src","data-url"]){
+const v=im.getAttribute(attr);if(v)add(v,55+bonus,w,h);
+}
+for(const attr of ["srcset","data-srcset"]){
+const b=srcsetBest(im.getAttribute(attr));if(b.url)add(b.url,60+bonus,b.w||w,h);
+}
+});
+[...doc.querySelectorAll("picture source[srcset],source[srcset]")].forEach(el=>{
+const b=srcsetBest(el.getAttribute("srcset"));if(b.url)add(b.url,60,b.w,0);
+});
+[...doc.querySelectorAll("video[poster]")].forEach(el=>add(el.getAttribute("poster"),80));
+/* Raw page source: post-media CDN URLs embedded in JSON/scripts */
+const raw=String(html||"").replace(/\\u0026/g,"&").replace(/\\\//g,"/");
+const cdnRe=/https?:\/\/[^\s"'<>\\]+?(?:scontent[^\s"'<>\\]*|cdninstagram[^\s"'<>\\]*|pbs\.twimg\.com\/media\/[^\s"'<>\\]*|fbcdn[^\s"'<>\\]*|tiktokcdn[^\s"'<>\\]*)/gi;
+for(const m of raw.matchAll(cdnRe))add(m[0].replace(/&amp;/g,"&"),100);
+cands.sort((a,b)=>b.score-a.score);
+const meta={title:title,image:cands.length?cands[0].url:""};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
@@ -550,7 +696,8 @@ const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
 /* Post/content image only — never avatar/logo; screenshot is the fallback. */
-const meta={title:d.title?String(d.title).trim():"",image:cleanMetaImage(imgOf(d.image))};
+const imW=(d.image&&d.image.width)||0,imH=(d.image&&d.image.height)||0;
+const meta={title:d.title?String(d.title).trim():"",image:(imW&&imH&&imW<200&&imH<200)?"":cleanMetaImage(imgOf(d.image))};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
@@ -619,7 +766,7 @@ function validateImageUrl(src,ms){
 return new Promise(res=>{
 const im=new Image();let done=false;
 const finish=v=>{if(!done){done=true;res(v)}};
-im.onload=()=>finish(im.naturalWidth>8&&im.naturalHeight>8);
+im.onload=()=>finish(Math.max(im.naturalWidth,im.naturalHeight)>=200);
 im.onerror=()=>finish(false);
 setTimeout(()=>finish(false),ms||8000);
 im.referrerPolicy="no-referrer";im.src=src;
@@ -745,14 +892,14 @@ backfilling=false;
 }
 /* ---------- form ---------- */
 function openForm(opts){
-opts=opts||{};const rec=opts.record||null;const pre=opts.prefill||{};
+opts=opts||{};const rec=opts.recordId?recordById(opts.recordId):(opts.record?recordById(opts.record.id)||opts.record:null);const pre=opts.prefill||{};
 const source=rec?rec.source:(pre.source||"manual");
 const urlOptional=source!=="manual";
 let selTag=rec?rec.tag:(pre.tag||"study");
 const root=document.getElementById("modalRoot");
 root.innerHTML='<div class="overlay" id="formOverlay"><div class="sheet"><h2>'+esc(rec?t("edit"):t("add"))+"</h2>"
 +'<div class="field"><label>'+esc(urlOptional?t("urlOpt"):t("url"))+'</label><input id="fUrl" type="url" inputmode="url" placeholder="https://…" value="'+esc(rec?rec.url||"":pre.url||"")+'"></div>'
-+'<div class="field"><label>'+esc(t("title"))+' <span id="fMetaState" style="font-weight:400;opacity:.65;font-size:12px"></span></label><input id="fTitle" placeholder="'+esc(t("titlePh"))+'" value="'+esc((()=>{const tv=rec?rec.title||"":pre.title||"";const uv=rec?rec.url||"":pre.url||"";return tv&&tv!==uv&&tv!==domainOf(uv)?tv:""})())+'"></div>'
++'<div class="field"><label>'+esc(t("title"))+' <span id="fMetaState" style="font-weight:400;opacity:.65;font-size:12px"></span></label><input id="fTitle" placeholder="'+esc(t("titlePh"))+'" value="'+esc((()=>{if(rec&&isNoTextRecord(rec))return recordDateTitle(rec);const tv=rec?rec.title||"":pre.title||"";const uv=rec?rec.url||"":pre.url||"";return tv&&tv!==uv&&tv!==domainOf(uv)?tv:""})())+'"></div>'
 +'<div class="field"><label>'+esc(t("note"))+'</label><textarea id="fNote" rows="3">'+esc(rec?rec.note||"":pre.note||"")+"</textarea></div>"
 +'<div class="field"><label>'+esc(t("tag"))+'</label><div class="tagPick" id="fTags"></div></div>'
 +'<div class="field"><label>'+esc(t("customTag"))+'</label><input id="fCustom" placeholder="'+esc(t("customPh"))+'"></div>'
@@ -775,7 +922,7 @@ prefetchUrl=u;prefetchMeta=null;showRecognizing();
 prefetchPromise=fetchMeta(u).then(meta=>{
 if(prefetchUrl===u){prefetchMeta=meta;
 if(metaState)metaState.textContent=(meta.image||meta.title)?"✓":"";
-if(meta.title&&(!titleInput.value.trim()||titleInput.value.trim()===u))titleInput.value=meta.title;}
+if(meta.title&&(!titleInput.value.trim()||titleInput.value.trim()===u||isDateTitle(titleInput.value)||isOldPhotoTitle(titleInput.value)))titleInput.value=meta.title;}
 return meta;
 }).catch(()=>{if(prefetchUrl===u&&metaState)metaState.textContent="";return {title:"",image:""}});
 }
@@ -810,12 +957,13 @@ try{const m=await Promise.race([pendingMeta,new Promise(res=>setTimeout(()=>res(
 if(m){meta={title:m.title||meta.title,image:m.image||meta.image};pendingMeta=null}}catch(e){pendingMeta=null}
 saveBtn.disabled=false;saveBtn.style.opacity="";
 }
-if((!title||title===url||title===domainOf(url))&&meta.title)title=meta.title;
+if((!title||title===url||title===domainOf(url)||isDateTitle(title)||isOldPhotoTitle(title))&&meta.title)title=meta.title;
+if(isAttachmentSource(source)&&(!title||isOldPhotoTitle(title)||isDateTitle(title)||((source==="album"||source==="camera"||String((rec&&rec.attType)||pre.attType||"").startsWith("image/"))&&isGarbledText(title))))title=dateTitle(savedDate);
 if(url&&(!title||title===url||title===domainOf(url)))title=siteName(url);
-const titleAuto=!title||title===url||title===siteName(url)||(meta.title&&title===meta.title);
+const titleAuto=!title||title===url||title===siteName(url)||(meta.title&&title===meta.title)||(isAttachmentSource(source)&&isDateTitle(title));
 let r;
 if(rec){if(rec.url!==url){await blobDel(rec.thumbId);rec.thumbId=null;rec.thumbUrl="";delete rec.metaTriedAt}Object.assign(rec,{url,title,titleAuto,note,tag,savedDate,watchDate});r=rec}
-else{r={id:uid(),url,title,titleAuto,note,tag,savedDate,watchDate,seen:false,fav:false,source:source,attId:pre.attId||null,attType:pre.attType||"",attName:pre.attName||"",thumbId:pre.thumbId||null,thumbUrl:"",createdAt:Date.now()};records.push(r)}
+else{r={id:uid(),url,title,titleAuto,note,tag,savedDate,watchDate,seen:false,fav:false,source:source,attId:pre.attId||null,attType:pre.attType||"",attName:pre.attName||"",thumbId:(pre.thumbId&&!failedThumbIds.has(pre.thumbId))?pre.thumbId:null,thumbUrl:"",createdAt:Date.now()};records.push(r)}
 saveRecords();close();
 if(url&&!r.thumbId&&!r.thumbUrl&&!(r.attType&&r.attType.startsWith("image/")&&r.attId))metaLoading.add(r.id);
 render();toast(t("saved"));
@@ -861,7 +1009,7 @@ waiting=true;
 armTimer=setTimeout(()=>{if(waiting)armNative()},70);
 manualTimer=setTimeout(()=>{if(!waiting)return;waiting=false;disarmNative();openForm({})},380);
 }
-fab.addEventListener("pointerdown",e=>{startPress(e.clientX,e.clientY)});
+fab.addEventListener("pointerdown",e=>{preloadOcr();startPress(e.clientX,e.clientY)});
 fab.addEventListener("pointermove",e=>movePress(e.clientX,e.clientY));
 fab.addEventListener("pointerup",()=>finishPress());
 fab.addEventListener("touchstart",e=>{const t=e.changedTouches[0];if(!active)startPress(t.clientX,t.clientY)},{passive:true});
@@ -874,6 +1022,7 @@ fab.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(e.det
 /* ---------- camera ---------- */
 let camStream=null;
 async function openCamera(){
+preloadOcr();
 const cam=document.getElementById("camera");
 document.getElementById("camTitle").textContent=t("app");
 document.getElementById("camHint").textContent=t("camHint");
@@ -908,8 +1057,9 @@ sh.addEventListener("pointercancel",()=>{active=false;sh.style.transform=""});
 async function capturePhoto(){
 const v=document.getElementById("camVideo");
 if(!v.videoWidth){toast(t("camFail"));return}
-const canvas=document.createElement("canvas");canvas.width=v.videoWidth;canvas.height=v.videoHeight;
-canvas.getContext("2d").drawImage(v,0,0);
+const capScale=Math.min(1,2048/Math.max(v.videoWidth,v.videoHeight));
+const canvas=document.createElement("canvas");canvas.width=Math.round(v.videoWidth*capScale);canvas.height=Math.round(v.videoHeight*capScale);
+canvas.getContext("2d").drawImage(v,0,0,canvas.width,canvas.height);
 const blob=await new Promise(res=>canvas.toBlob(res,"image/jpeg",0.9));
 closeCamera();
 if(blob)handleImageBlob(blob,"camera","photo.jpg");
@@ -925,13 +1075,26 @@ return window.Tesseract.createWorker("chi_tra+eng");
 return tessWorkerPromise;
 }
 function preloadOcr(){getTessWorker().catch(()=>{})}
+let pdfLibPromise=null;
+function getPdfLib(){
+if(!pdfLibPromise)pdfLibPromise=(async()=>{
+if(!window.pdfjsLib){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}
+return window.pdfjsLib;
+})().catch(e=>{pdfLibPromise=null;throw e});
+return pdfLibPromise;
+}
+function preloadPdf(){getPdfLib().then(()=>fetch("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js").catch(()=>{})).catch(()=>{})}
 async function downscaleForOcr(blob){
 try{
 let bmp=null,w=0,h=0;
 if(window.createImageBitmap){bmp=await createImageBitmap(blob);w=bmp.width;h=bmp.height}
 else{const url=URL.createObjectURL(blob);try{const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});bmp=img;w=img.naturalWidth;h=img.naturalHeight}finally{URL.revokeObjectURL(url)}}
-const max=Math.max(w,h);if(!max||max<=1280){if(bmp&&bmp.close)bmp.close();return blob}
-const scale=1280/max,canvas=document.createElement("canvas");
+const max=Math.max(w,h),min=Math.min(w,h);
+/* v32: photos (large both sides) OCR at 1024 max edge = 36% fewer pixels
+   than 1280; narrow tall screenshots keep 1280 so small text is not shrunk further. */
+const target=(min<=1300&&max/Math.max(min,1)>=1.7)?1280:1024;
+if(!max||max<=target){if(bmp&&bmp.close)bmp.close();return blob}
+const scale=target/max,canvas=document.createElement("canvas");
 canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale);
 canvas.getContext("2d").drawImage(bmp,0,0,canvas.width,canvas.height);
 if(bmp.close)bmp.close();
@@ -940,8 +1103,17 @@ return await new Promise(res=>canvas.toBlob(b=>res(b||blob),"image/jpeg",0.85));
 }
 async function ocrText(blob){
 const [worker,small]=await Promise.all([getTessWorker(),downscaleForOcr(blob)]);
-const result=await worker.recognize(small);
+let timer=null;
+try{
+const result=await Promise.race([
+worker.recognize(small,{},{text:true,blocks:false,hocr:false,tsv:false}),
+new Promise((_,rej)=>{timer=setTimeout(()=>rej(new Error("ocr-timeout")),30000)})
+]);
 return result.data.text||"";
+}catch(e){
+if(e&&e.message==="ocr-timeout"){tessWorkerPromise=null;try{await worker.terminate()}catch(_){}}
+throw e;
+}finally{clearTimeout(timer)}
 }
 function cleanOcrLines(text){
 return String(text||"").split(/\n+/).map(s=>s.trim())
@@ -965,11 +1137,11 @@ return info;
 async function handleImageBlob(blob,source,name){
 busy(true,t("recognizing"));
 const attId="att_"+uid();
-const putP=blobPut(attId,blob,name||"").catch(()=>{});
+trackBlobPut(attId,blobPut(attId,blob,name||""));
 let info={url:"",title:"",watchDate:"",note:""};let ok=true;
 try{const text=await ocrText(blob);info=extractInfo(text,true);if(!text.trim())ok=false}catch(e){ok=false}
-if(!info.title)info.title=photoTitle();
-await putP;busy(false);
+if(!info.title)info.title=dateTitle(taipeiToday());
+busy(false);
 if(!ok)toast(t("ocrFail"));
 openForm({prefill:Object.assign(info,{source:source,attId:attId,attType:blob.type||"image/jpeg",attName:name||"",savedDate:taipeiToday()})});
 }
@@ -983,39 +1155,47 @@ if(!isPdf&&!isTxt){toast(t("unsupported"));return}
 closeCamera();
 busy(true,t("recognizing"));
 const attId="att_"+uid();
-const putP=blobPut(attId,file,file.name).catch(()=>{});
-let text="",pdfThumbId=null;
+trackBlobPut(attId,blobPut(attId,file,file.name));
+let text="",pdfThumbId=isPdf?"thumb_"+attId:null;
 try{
 if(isTxt)text=await file.text();
 else{
-if(!window.pdfjsLib){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"}
-const buf=await file.arrayBuffer();
-const pdf=await window.pdfjsLib.getDocument({data:buf}).promise;
+const [pdfjsLib,buf]=await Promise.all([getPdfLib(),file.arrayBuffer()]);
+const pdf=await pdfjsLib.getDocument({data:buf}).promise;
 const first=await pdf.getPage(1);
-const thumbP=(async()=>{try{
+/* v32: thumbnail renders/stores in background; thumbId is fixed up front
+   so the saved card picks it up via hydrateThumbs once the blob lands. */
+(async()=>{try{
 const vp0=first.getViewport({scale:1}),scale=320/Math.max(vp0.width,vp0.height);
 const vp=first.getViewport({scale:scale}),canvas=document.createElement("canvas");
 canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);
 await first.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;
 const b=await new Promise(res=>canvas.toBlob(res,"image/jpeg",0.85));
-if(b){pdfThumbId="thumb_"+attId;await blobPut(pdfThumbId,b,"")}
-}catch(e){}})();
+if(b)trackBlobPut(pdfThumbId,blobPut(pdfThumbId,b,""));
+else throw new Error("thumb");
+}catch(e){failedThumbIds.add(pdfThumbId);const r=records.find(x=>x.thumbId===pdfThumbId);if(r){r.thumbId=null;saveRecords();hydrateThumbs(document).catch(()=>{})}}})();
 const tc1=await first.getTextContent();text+=tc1.items.map(it=>it.str).join(" ")+"\n";
+/* Pages 2-5 only matter when page 1 is sparse (note is capped at 500
+   chars anyway); fetch them in parallel with a cap so they never
+   hold the form hostage. */
+if(text.trim().length<80&&pdf.numPages>1){
 const rest=[];
 for(let i=2;i<=Math.min(pdf.numPages,5);i++)rest.push(pdf.getPage(i).then(pg=>pg.getTextContent()).then(tc=>tc.items.map(it=>it.str).join(" ")).catch(()=>""));
-text+=(await Promise.all(rest)).join("\n");
-await thumbP;
+const extra=await Promise.race([Promise.all(rest),new Promise(res=>setTimeout(()=>res([]),2500))]);
+text+=extra.join("\n");
+}
 }
 }catch(e){}
-await putP;busy(false);
-const info=text.trim()?extractInfo(text):{url:"",title:file.name.replace(/\.[^.]+$/,""),watchDate:"",note:""};
-if(!info.title)info.title=file.name.replace(/\.[^.]+$/,"");
+busy(false);
+const info=text.trim()?extractInfo(text):{url:"",title:dateTitle(taipeiToday()),watchDate:"",note:""};
+if(!info.title)info.title=dateTitle(taipeiToday());
 openForm({prefill:Object.assign(info,{source:"file",attId:attId,attType:isPdf?"application/pdf":"text/plain",attName:file.name,thumbId:pdfThumbId,savedDate:taipeiToday()})});
 }
 document.getElementById("albumInput").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)handleFile(f,"album")});
 document.getElementById("fileInput").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)handleFile(f,"file")});
 /* ---------- viewer ---------- */
 async function openViewer(r){
+r=recordById(r&&r.id)||r;if(!r)return;
 const viewer=document.getElementById("viewer"),body=document.getElementById("viewBody"),bar=document.getElementById("viewBar");
 body.innerHTML="";bar.innerHTML="";
 const rec=await blobGet(r.attId);
@@ -1029,8 +1209,9 @@ else{const txt=await rec.blob.text();body.innerHTML='<div class="viewText">'+esc
 }
 bar.innerHTML=(r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+esc(t("open"))+'</a><button class="txt" id="viewCopy">'+esc(t("copy"))+"</button>":"")
 +'<button class="ret" id="viewReturn" aria-label="back">'+RETURN_SVG+"</button>";
+bar.dataset.recordId=r.id;
 bar.querySelector("#viewReturn").onclick=()=>viewer.classList.remove("open");
-const cp=bar.querySelector("#viewCopy");if(cp)cp.onclick=()=>copyText(r.url);
+const cp=bar.querySelector("#viewCopy");if(cp)cp.onclick=()=>{const cur=recordById(bar.dataset.recordId);if(cur)copyText(cur.url)};
 }
 let zoomState=null;
 function bindZoom(img,body){
@@ -1054,6 +1235,7 @@ z.img.style.transition="transform .22s ease";apply();setTimeout(()=>{if(z.img.is
 function blobToBase64(blob){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(",")[1]||"");fr.onerror=rej;fr.readAsDataURL(blob)})}
 async function exportJSON(){
 busy(true,"…");
+if(pendingBlobPuts.size)await Promise.allSettled([...pendingBlobPuts.values()]);
 const attachments={};
 try{for(const key of await blobKeys()){const rec=await blobGet(key);if(rec)attachments[key]={type:rec.type,name:rec.name,data:await blobToBase64(rec.blob)}}}catch(e){}
 const payload={app:"link-calendar-web",version:1,exportedAt:new Date().toISOString(),records:records,settings:settings,attachments:attachments};
@@ -1068,7 +1250,7 @@ busy(true,"…");
 try{
 const payload=JSON.parse(await f.text());
 if(!payload||!Array.isArray(payload.records))throw new Error("bad");
-records=payload.records;
+records=payload.records;normalizeRecordIds();normalizeNoTextTitles();
 if(payload.settings)settings=Object.assign(settings,payload.settings);
 const atts=payload.attachments||{};
 for(const key of Object.keys(atts)){
@@ -1080,6 +1262,8 @@ saveRecords();saveSettings();busy(false);render();toast(t("imported"));backfillM
 }catch(err){busy(false);toast(t("importFail"))}
 });
 /* ---------- init ---------- */
+if(normalizeRecordIds())saveRecords();
+if(normalizeNoTextTitles())saveRecords();
 metaCachePurgeEmpty();
 /* v28: old thumbs may be avatar/logo (source unknown) — refetch social ones */
 let migrated=false;
@@ -1092,8 +1276,12 @@ render();
 backfillMeta();
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")backfillMeta()});
 window.addEventListener("pageshow",()=>backfillMeta());
-if(window.requestIdleCallback)requestIdleCallback(()=>preloadOcr(),{timeout:4000});
-else setTimeout(preloadOcr,2500);
+/* v32: preload OCR shortly after first render instead of waiting for a
+   4s idle window; PDF.js waits for idle so the two CDNs do not compete
+   with first paint / thumbnail backfill. */
+setTimeout(preloadOcr,600);
+if(window.requestIdleCallback)requestIdleCallback(()=>preloadPdf(),{timeout:8000});
+else setTimeout(preloadPdf,5000);
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
 window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
 }
