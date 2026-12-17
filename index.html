@@ -661,8 +661,10 @@ const stp=q.get("stp")||"";const sm=stp.match(/s(\d+)x(\d+)/);if(sm&&+sm[1]<200&
 return false;
 }
 function cleanMetaImage(u){return u&&!isAvatarImage(u)&&!isSmallIconImage(u)?u:""}
-function fetchJson(url,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||5000);
-return fetch(url,{signal:ctl.signal}).then(r=>{clearTimeout(to);if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{clearTimeout(to);throw e})}
+function fetchJson(url,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||5000);
+const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onAbort,{once:true})}
+const done=()=>{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)};
+return fetch(url,{signal:ctl.signal}).then(r=>{done();if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{done();throw e})}
 function parseMetaHtml(html,url){
 const doc=new DOMParser().parseFromString(html,"text/html");
 const og=q=>{const el=doc.querySelector('meta[property="'+q+'"],meta[name="'+q+'"]');return el?el.getAttribute("content")||"":""};
@@ -760,25 +762,26 @@ const meta={title:title,image:top.length?top[0].url:"",imageScore:top.length?top
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
-async function fetchText(u,ms){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||8000);
-try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error("bad");return await res.text()}finally{clearTimeout(to)}}
-async function metaDirect(url){return parseMetaHtml(await fetchText(url,5000),url)}
+async function fetchText(u,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||8000);
+const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onAbort,{once:true})}
+try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error("bad");return await res.text()}finally{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)}}
+async function metaDirect(url,signal){return parseMetaHtml(await fetchText(url,5000,signal),url)}
 /* CORS proxies: Microlink free tier is rate-limited per IP and Lin's phone
    may be throttled after many tests; these fetch the page server-side so
    og:title/og:image can be parsed even when direct fetch is CORS-blocked. */
-async function metaProxy(url,which){
+async function metaProxy(url,which,signal){
 const enc=encodeURIComponent(url);
 const eps=["https://api.allorigins.win/raw?url="+enc,
 "https://corsproxy.io/?url="+enc,
 "https://api.codetabs.com/v1/proxy?quest="+enc,
 "https://api.cors.lol/?url="+enc,
 "https://cors.eu.org/"+url];
-return parseMetaHtml(await fetchText(eps[which],10000),url);
+return parseMetaHtml(await fetchText(eps[which],10000,signal),url);
 }
-async function metaMicrolink(url){
+async function metaMicrolink(url,signal){
 /* Original working call: minimal params only (just url). Extra params and
    dual prerender races may trigger Microlink rate-limit / empty results. */
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url),20000);
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url),20000,signal);
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
 /* Post/content image only — never avatar/logo; screenshot is the fallback. */
@@ -787,7 +790,7 @@ const meta={title:d.title?String(d.title).trim():"",image:(imW&&imH&&imW<200&&im
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
-async function metaOembed(url){
+async function metaOembed(url,signal){
 const host=(()=>{try{return new URL(url).hostname.replace(/^www\./,"")}catch(e){return ""}})();
 const eps=[];
 if(youtubeId(url))eps.push("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(url));
@@ -795,20 +798,20 @@ if(/(^|\.)tiktok\.com$/.test(host))eps.push("https://www.tiktok.com/oembed?url="
 if(/(^|\.)(x|twitter)\.com$/.test(host))eps.push("https://publish.twitter.com/oembed?url="+encodeURIComponent(url));
 eps.push("https://noembed.com/embed?url="+encodeURIComponent(url));
 if(!eps.length)throw new Error("none");
-const j=await Promise.any(eps.map(e=>fetchJson(e,8000)));
+const j=await Promise.any(eps.map(e=>fetchJson(e,8000,signal)));
 const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||""),imageScore:170};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
 
-async function metaTikTokOembed(url){
-const j=await fetchJson("https://www.tiktok.com/oembed?url="+encodeURIComponent(url),8000);
+async function metaTikTokOembed(url,signal){
+const j=await fetchJson("https://www.tiktok.com/oembed?url="+encodeURIComponent(url),8000,signal);
 const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||""),imageScore:170};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
-async function metaAllOriginsGet(url){
-const j=await fetchJson("https://api.allorigins.win/get?url="+encodeURIComponent(url),12000);
+async function metaAllOriginsGet(url,signal){
+const j=await fetchJson("https://api.allorigins.win/get?url="+encodeURIComponent(url),12000,signal);
 if(!j||!j.contents)throw new Error("empty");
 return parseMetaHtml(j.contents,url);
 }
@@ -865,36 +868,37 @@ if(m){out.push({url:"https://www.instagram.com/"+m[1]+"/"+m[2]+"/media/?size=l",
 out.push({url:"https://www.instagram.com/"+m[1]+"/"+m[2]+"/media/?size=m",score:165});}}
 return out;
 }
-async function metaDirectImage(url){
+async function metaDirectImage(url,signal){
 for(const c of directImageVariants(url)){
-if(await validateImageUrl(c.url,6000))return {title:"",image:c.url,imageScore:c.score};
+if(signal&&signal.aborted)break;
+if(await validateImageUrl(c.url,6000,signal))return {title:"",image:c.url,imageScore:c.score};
 const w=weservThumb(c.url);
-if(w!==c.url&&await validateImageUrl(w,6000))return {title:"",image:c.url,imageScore:c.score-5};
+if(w!==c.url&&await validateImageUrl(w,6000,signal))return {title:"",image:c.url,imageScore:c.score-5};
 }
 throw new Error("none");
 }
-async function metaVariantPages(url){
+async function metaVariantPages(url,signal){
 const variants=urlVariants(url);
 if(!variants.length)throw new Error("none");
 const jobs=[];
-for(const v of variants.slice(0,4)){jobs.push(metaProxy(v,0));jobs.push(metaProxy(v,2))}
-const cl=cleanedUrl(url);if(cl!==url)jobs.push(metaMicrolink(cl));
+for(const v of variants.slice(0,4)){jobs.push(metaProxy(v,0,signal));jobs.push(metaProxy(v,2,signal))}
+const cl=cleanedUrl(url);if(cl!==url)jobs.push(metaMicrolink(cl,signal));
 return Promise.any(jobs);
 }
-async function metaSocialEmbed(url){
+async function metaSocialEmbed(url,signal){
 const variants=socialEmbedUrls(url);
 if(!variants.length)throw new Error("none");
 const jobs=[];
-for(const v of variants){jobs.push(metaProxy(v,0));jobs.push(metaProxy(v,2))}
+for(const v of variants){jobs.push(metaProxy(v,0,signal));jobs.push(metaProxy(v,2,signal))}
 return Promise.any(jobs);
 }
-async function metaXSyndication(url){
+async function metaXSyndication(url,signal){
 const m=String(url).match(/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/);
 if(!m)throw new Error("none");
 const api="https://cdn.syndication.twimg.com/tweet-result?id="+m[1]+"&lang=en&token=x";
 let j=null;
-try{j=await fetchJson(api,8000)}catch(e){
-const txt=await fetchText("https://api.allorigins.win/raw?url="+encodeURIComponent(api),10000);
+try{j=await fetchJson(api,8000,signal)}catch(e){if(signal&&signal.aborted)throw e;
+const txt=await fetchText("https://api.allorigins.win/raw?url="+encodeURIComponent(api),10000,signal);
 j=JSON.parse(txt);
 }
 const media=(j&&j.mediaDetails&&j.mediaDetails[0])||null;
@@ -908,28 +912,32 @@ return {title:title,image:image,imageScore:180};
 function microlinkEmbedImage(url){
 return "https://api.microlink.io/?url="+encodeURIComponent(url)+"&meta=false&embed=image.url";
 }
-function validateImageDetailed(src,ms){
+function validateImageDetailed(src,ms,signal){
 return new Promise(res=>{
 const im=new Image();let done=false;
-const finish=v=>{if(!done){done=true;res(v)}};
+const finish=v=>{if(!done){done=true;if(signal)signal.removeEventListener("abort",onAbort);res(v)}};
+const onAbort=()=>{try{im.src=""}catch(e){}finish("timeout")};
+if(signal){if(signal.aborted)return finish("timeout");signal.addEventListener("abort",onAbort,{once:true})}
 im.onload=()=>finish(Math.max(im.naturalWidth,im.naturalHeight)>=200?"ok":"fail");
 im.onerror=()=>finish("fail");
 setTimeout(()=>finish("timeout"),ms||8000);
 im.referrerPolicy="no-referrer";im.src=src;
 });
 }
-function validateImageUrl(src,ms){
+function validateImageUrl(src,ms,signal){
 return new Promise(res=>{
 const im=new Image();let done=false;
-const finish=v=>{if(!done){done=true;res(v)}};
+const finish=v=>{if(!done){done=true;if(signal)signal.removeEventListener("abort",onAbort);res(v)}};
+const onAbort=()=>{try{im.src=""}catch(e){}finish(false)};
+if(signal){if(signal.aborted)return finish(false);signal.addEventListener("abort",onAbort,{once:true})}
 im.onload=()=>finish(Math.max(im.naturalWidth,im.naturalHeight)>=200);
 im.onerror=()=>finish(false);
 setTimeout(()=>finish(false),ms||8000);
 im.referrerPolicy="no-referrer";im.src=src;
 });
 }
-async function metaScreenshot(url){
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=true&audio=false&video=false&iframe=false&palette=false&viewport.width=640&viewport.height=480&screenshot.type=jpeg",14000);
+async function metaScreenshot(url,signal,ms){
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&screenshot=true&audio=false&video=false&iframe=false&palette=false&viewport.width=640&viewport.height=480&screenshot.type=jpeg",ms||14000,signal);
 const d=(j&&j.data)||{};
 const shot=d.screenshot?(typeof d.screenshot==="string"?d.screenshot:(d.screenshot.url||"")):"";
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
@@ -958,9 +966,32 @@ try{localStorage.setItem("lc_meta_"+url,JSON.stringify({at:Date.now(),meta:meta}
 }
 function weservThumb(u){if(!u||!/^https?:\/\//.test(u)||u.includes("i.ytimg.com")||u.includes("images.weserv.nl"))return u;return "https://images.weserv.nl/?url="+encodeURIComponent(u.replace(/^https?:\/\//,""))+"&w=320&output=jpg"}
 function preloadThumb(imageUrl){if(imageUrl){try{const im=new Image();im.referrerPolicy="no-referrer";im.src=weservThumb(imageUrl)}catch(e){}}}
+/* v47: save first, then background recognition gets ONE 5-second window
+   per record (link meta and/or photo/file OCR combined). When the window
+   ends, fetches are aborted, the record is marked recogDone (persisted),
+   the platform placeholder / date title stays, and opening the app never
+   retries it. Only a manual edit clears recogDone and re-triggers. */
+const RECOG_BUDGET_MS=5000;
+const recogPending=new Map();
+function recogStart(id){recogPending.set(id,(recogPending.get(id)||0)+1)}
+function recogFinish(id){const n=(recogPending.get(id)||1)-1;
+if(n>0){recogPending.set(id,n);return}
+recogPending.delete(id);const cur=recordById(id);
+if(cur&&!cur.recogDone){cur.recogDone=true;saveRecords()}}
+function withRecogTimeout(promise,ms){return Promise.race([promise,
+new Promise((_,rej)=>setTimeout(()=>rej(new Error("recog-timeout")),Math.max(0,ms)))])}
 const fetchMetaInflight={};
-function fetchMeta(url,force){const key=url+(force?"|force":"");if(fetchMetaInflight[key])return fetchMetaInflight[key];const pr=fetchMetaCore(url,force).finally(()=>{delete fetchMetaInflight[key]});fetchMetaInflight[key]=pr;return pr}
-async function fetchMetaCore(url,force){
+function fetchMeta(url,force,budgetMs){const budget=Math.max(0,Math.min(RECOG_BUDGET_MS,budgetMs==null?RECOG_BUDGET_MS:budgetMs));
+const key=url+(force?"|force":"")+"|"+Math.round(budget/250);
+if(fetchMetaInflight[key])return fetchMetaInflight[key];
+const pr=fetchMetaCore(url,force,budget).finally(()=>{delete fetchMetaInflight[key]});fetchMetaInflight[key]=pr;return pr}
+async function fetchMetaCore(url,force,budgetMs){
+const budget=Math.max(0,Math.min(RECOG_BUDGET_MS,budgetMs==null?RECOG_BUDGET_MS:budgetMs));
+if(budget<=0)return {title:"",image:""};
+const ctl=new AbortController();const signal=ctl.signal;
+const deadline=Date.now()+budget;const left=()=>Math.max(0,deadline-Date.now());
+const killTimer=setTimeout(()=>ctl.abort(),budget);
+try{
 const cached=force?null:metaCacheGet(url);
 if(cached&&cached.title&&cached.image){preloadThumb(cached.image);return {title:cached.title,image:cached.image}}
 const meta={title:(cached&&cached.title)||"",image:cleanMetaImage(cached&&cached.image),imageScore:(cached&&cached.imageScore)||0};
@@ -979,17 +1010,17 @@ if(best&&best.url!==meta.image&&best.score>=(meta.imageScore||0)){meta.image=bes
    incomplete or takes >3s (avoids hammering rate-limited services). */
 const host=domainOf(url);
 let primaryKind="microlink",primary;
-if(yt){primaryKind="oembed";primary=[metaOembed(url)]}
-else if(/(^|\.)tiktok\.com$/.test(host)||host.includes("douyin")){primaryKind="tiktok";primary=[metaTikTokOembed(url)]}
-else if(/(^|\.)(x|twitter)\.com$/.test(host)){primaryKind="x";primary=[metaXSyndication(url)]}
-else{primary=[metaMicrolink(url)]} /* IG/Threads/FB/others: Microlink first */
-if(directImageVariants(url).length)primary.push(metaDirectImage(url));
+if(yt){primaryKind="oembed";primary=[metaOembed(url,signal)]}
+else if(/(^|\.)tiktok\.com$/.test(host)||host.includes("douyin")){primaryKind="tiktok";primary=[metaTikTokOembed(url,signal)]}
+else if(/(^|\.)(x|twitter)\.com$/.test(host)){primaryKind="x";primary=[metaXSyndication(url,signal)]}
+else{primary=[metaMicrolink(url,signal)]} /* IG/Threads/FB/others: Microlink first */
+if(directImageVariants(url).length)primary.push(metaDirectImage(url,signal));
 const fallbackFns=[];
-if(primaryKind!=="microlink")fallbackFns.push(()=>metaMicrolink(url));
-fallbackFns.push(()=>metaDirect(url));
-if(primaryKind!=="oembed"&&primaryKind!=="tiktok")fallbackFns.push(()=>metaOembed(url));
-fallbackFns.push(()=>metaProxy(url,0),()=>metaProxy(url,1),()=>metaProxy(url,2),()=>metaProxy(url,3),()=>metaProxy(url,4),()=>metaAllOriginsGet(url),()=>metaSocialEmbed(url),()=>metaVariantPages(url));
-if(primaryKind!=="x")fallbackFns.push(()=>metaXSyndication(url));
+if(primaryKind!=="microlink")fallbackFns.push(()=>metaMicrolink(url,signal));
+fallbackFns.push(()=>metaDirect(url,signal));
+if(primaryKind!=="oembed"&&primaryKind!=="tiktok")fallbackFns.push(()=>metaOembed(url,signal));
+fallbackFns.push(()=>metaProxy(url,0,signal),()=>metaProxy(url,1,signal),()=>metaProxy(url,2,signal),()=>metaProxy(url,3,signal),()=>metaProxy(url,4,signal),()=>metaAllOriginsGet(url,signal),()=>metaSocialEmbed(url,signal),()=>metaVariantPages(url,signal));
+if(primaryKind!=="x")fallbackFns.push(()=>metaXSyndication(url,signal));
 await new Promise(done=>{
 let pending=0,finished=false,fbStarted=false;
 const strongAt=directImageVariants(url).length?185:150;
@@ -997,90 +1028,98 @@ const check=()=>{if(!finished&&(((meta.title&&meta.image&&(meta.imageScore||0)>=
 const startFallback=()=>{if(fbStarted||finished)return;fbStarted=true;
 fallbackFns.forEach(fn=>{pending++;let job;try{job=fn()}catch(e){job=Promise.reject(e)}job.then(m=>{merge(m);pending--;check()}).catch(()=>{pending--;check()})});check()};
 primary.forEach(job=>{pending++;job.then(m=>{merge(m);pending--;if(meta.title&&meta.image&&(meta.imageScore||0)>=strongAt)check();else if(pending<=0)startFallback();else check()}).catch(()=>{pending--;if(pending<=0)startFallback();else check()})});
-setTimeout(startFallback,3000);
-setTimeout(()=>{if(!finished){finished=true;done()}},18000);
+setTimeout(startFallback,Math.min(1200,Math.max(300,budget/4)));
+/* Reserve the tail of the 5s window for image validation / screenshot. */
+setTimeout(()=>{if(!finished){finished=true;done()}},Math.max(600,budget-1500));
 check();
 });
 if(meta.image&&candPool.length>1){
 /* Best candidate may be a dead/blocked URL: verify (via weserv, which
    also bypasses hotlink blocks); on failure walk down the pool. A slow
    load is not proof of failure, so timeout keeps the current image. */
-const verdict=await validateImageDetailed(weservThumb(meta.image),4500);
+const verdict=await validateImageDetailed(weservThumb(meta.image),Math.min(900,left()),signal);
 if(verdict==="fail"){
 for(const c of candPool.slice(1,5)){
-if(await validateImageUrl(weservThumb(c.url),4500)){meta.image=c.url;meta.imageScore=c.score;preloadThumb(c.url);break}
+if(left()<=150)break;
+if(await validateImageUrl(weservThumb(c.url),Math.min(700,left()),signal)){meta.image=c.url;meta.imageScore=c.score;preloadThumb(c.url);break}
 if(c===candPool[Math.min(4,candPool.length-1)])meta.image="";
 }}
 }
-if(!meta.image){
+if(!meta.image&&left()>250){
 /* Microlink embed returns the post image directly as an image response. */
 const embed=microlinkEmbedImage(url);
-if(await validateImageUrl(embed,8000)){meta.image=embed;preloadThumb(embed)}
+if(await validateImageUrl(embed,left(),signal)){meta.image=embed;preloadThumb(embed)}
 }
-if(!meta.image){
-try{const shot=await metaScreenshot(url);if(shot.image){meta.image=shot.image;preloadThumb(meta.image)}if(!meta.title&&shot.title)meta.title=shot.title}catch(e){}
+if(!meta.image&&left()>250){
+try{const shot=await metaScreenshot(url,signal,left());if(shot.image){meta.image=shot.image;preloadThumb(meta.image)}if(!meta.title&&shot.title)meta.title=shot.title}catch(e){}
 }
-if(!meta.image){
+if(!meta.image&&left()>250){
 /* Public screenshot services (no credentials; private/login pages show
    their login screen here; canvas placeholder covers total failure). */
 const shots=["https://image.thum.io/get/width/640/crop/480/noanimate/"+url,
 "https://s.wordpress.com/mshots/v1/"+encodeURIComponent(url)+"?w=640"];
-for(const src of shots){if(await validateImageUrl(src,9000)){meta.image=src;preloadThumb(src);break}}
+for(const src of shots){if(left()<=150)break;if(await validateImageUrl(src,left(),signal)){meta.image=src;preloadThumb(src);break}}
 }
 metaCacheSet(url,meta);
 return meta;
+}finally{clearTimeout(killTimer);ctl.abort()}
 }
-async function cacheThumb(r,imageUrl){
+async function cacheThumb(r,imageUrl,budgetMs){
 if(!imageUrl||isAvatarImage(imageUrl))return;
-r.thumbSrc=imageUrl;delete r.thumbSuspect;
-try{const fetchImg=async u=>{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),15000);try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error("bad");const b=await res.blob();if(!b.type.startsWith("image/"))throw new Error("bad");return b}finally{clearTimeout(to)}};
-let blob;try{blob=await fetchImg(weservThumb(imageUrl))}catch(e){blob=await fetchImg(imageUrl)}
-const key="thumb_"+r.id;await blobPut(key,blob,"");r.thumbId=key;r.thumbUrl="";saveRecords()}
-catch(e){r.thumbUrl=imageUrl;r.thumbSrc=imageUrl;saveRecords()}
+r.thumbSrc=imageUrl;r.thumbUrl=imageUrl;delete r.thumbSuspect;saveRecords();
+const budget=budgetMs==null?RECOG_BUDGET_MS:budgetMs;
+if(budget<=150)return; /* window over: keep remote thumbUrl, stop here */
+const thumbStartedAt=Date.now();const thumbLeft=()=>budget-(Date.now()-thumbStartedAt);
+try{const fetchImg=async u=>{const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),Math.max(0,thumbLeft()));try{const res=await fetch(u,{signal:ctl.signal});if(!res.ok)throw new Error("bad");const b=await res.blob();if(!b.type.startsWith("image/"))throw new Error("bad");return b}finally{clearTimeout(to)}};
+let blob;try{blob=await fetchImg(weservThumb(imageUrl))}catch(e){if(thumbLeft()<=150)throw e;blob=await fetchImg(imageUrl)}
+const key="thumb_"+r.id;await blobPut(key,blob,"");const cur=recordById(r.id)||r;cur.thumbId=key;cur.thumbUrl="";cur.thumbSrc=imageUrl;saveRecords()}
+catch(e){const cur=recordById(r.id)||r;if(!cur.thumbId){cur.thumbUrl=imageUrl;cur.thumbSrc=imageUrl;saveRecords()}}
 }
 function titleIsAuto(r){
 if(!r.title||r.title===r.url||r.title===domainOf(r.url)||r.title===siteName(r.url))return true;
 return r.titleAuto===true;
 }
 function needsMeta(r){
-if(!r.url)return false;
+if(!r.url||r.recogDone)return false;
 const hasThumb=!!((((r.thumbId&&!r.thumbSuspect&&!isAvatarImage(r.thumbSrc))||(r.thumbUrl&&!isAvatarImage(r.thumbUrl)))&&!r.thumbSuspect)||(r.attType&&r.attType.startsWith("image/")&&r.attId));
 const hasTitle=!titleIsAuto(r)||!!(r.title&&r.title!==r.url&&r.title!==domainOf(r.url)&&r.title!==siteName(r.url));
 return !hasThumb||!hasTitle;
 }
-async function applyMeta(r,meta){
+async function applyMeta(r,meta,budgetMs){
 let changed=false;
 if(meta.title&&titleIsAuto(r)&&r.title!==meta.title){r.title=meta.title;r.titleAuto=true;changed=true}
 if(meta.image&&!isAvatarImage(meta.image)&&(!r.thumbId&&!r.thumbUrl||r.thumbSuspect||isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc))){
 if(r.thumbId&&r.thumbSrc!==meta.image)await blobDel(r.thumbId);
 if(r.thumbSrc!==meta.image){r.thumbId=null;r.thumbUrl=""}
-await cacheThumb(r,meta.image);changed=true}
+await cacheThumb(r,meta.image,budgetMs);changed=true}
 if(changed)saveRecords();
 return changed;
 }
-let backfilling=false,backfillAgain=false;const metaSessionTries={};
+let backfilling=false,backfillAgain=false;
+/* One 5-second attempt per record, then stop for good (recogDone).
+   No retry loop, no backoff, nothing on later opens. */
 async function backfillMeta(){
 if(backfilling){backfillAgain=true;return}
 backfilling=true;
 try{
 do{
 backfillAgain=false;
-const queue=records.slice().filter(r=>needsMeta(r)&&(metaSessionTries[r.id]||0)<10);
-queue.forEach(r=>metaLoading.add(r.id));
-if(queue.length)render(true);
+const queue=records.slice().filter(r=>needsMeta(r));
+if(queue.length){queue.forEach(r=>metaLoading.add(r.id));render(true)}
 let idx=0;
 async function worker(){
 while(idx<queue.length){
 const r=queue[idx++];
-while(needsMeta(r)&&(metaSessionTries[r.id]||0)<10){
-metaSessionTries[r.id]=(metaSessionTries[r.id]||0)+1;
-metaLoading.add(r.id);render(true);
-try{const force=!!(r.thumbSuspect||isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc));const meta=await fetchMeta(r.url,force);await applyMeta(r,meta)}catch(e){}
-if(needsMeta(r)&&(metaSessionTries[r.id]||0)<10)
-await new Promise(res=>setTimeout(res,metaSessionTries[r.id]===1?2000:metaSessionTries[r.id]===2?5000:30000));
-}
+if(!needsMeta(r)){metaLoading.delete(r.id);continue}
+recogStart(r.id);
+const startedAt=Date.now();
+try{const force=!!(r.thumbSuspect||isAvatarImage(r.thumbUrl)||isAvatarImage(r.thumbSrc));
+const meta=await fetchMeta(r.url,force,RECOG_BUDGET_MS);
+const cur=recordById(r.id);
+if(cur)await applyMeta(cur,meta,RECOG_BUDGET_MS-(Date.now()-startedAt));
+}catch(e){}
 metaLoading.delete(r.id);
-delete r.metaTriedAt;saveRecords();
+recogFinish(r.id);
 render(true);
 }
 }
@@ -1090,11 +1129,16 @@ await Promise.all([worker(),worker(),worker()]);
 backfilling=false;
 }
 /* Background OCR / file extraction after an instant save: fills only
-   fields the user left automatic/empty, never overwrites user input. */
+   fields the user left automatic/empty, never overwrites user input.
+   OCR + any link meta for a URL found by OCR share the same 5s window. */
 async function runPendingJob(r,job){
+recogStart(r.id);
 ocrLoading.add(r.id);render(true);
+const startedAt=Date.now();const left=()=>RECOG_BUDGET_MS-(Date.now()-startedAt);
+const hadUrl=!!(recordById(r.id)&&recordById(r.id).url);
 try{
-const info=await job();
+if(left()<=0)throw new Error("recog-timeout");
+const info=await withRecogTimeout(Promise.resolve().then(()=>job(left())),left());
 const cur=recordById(r.id);if(!cur)return;
 let changed=false;
 if(info){
@@ -1104,12 +1148,17 @@ if(info.note&&!String(cur.note||"").trim()){cur.note=info.note;changed=true}
 if(info.watchDate&&!cur.watchDate){cur.watchDate=info.watchDate;changed=true}
 }
 if(changed)saveRecords();
-}catch(e){}
+if(!hadUrl&&cur.url&&needsMeta(cur)&&left()>200){
+metaLoading.add(cur.id);render(true);
+try{const meta=await fetchMeta(cur.url,false,left());
+const cur2=recordById(r.id);if(cur2)await applyMeta(cur2,meta,left())}catch(e){}
+metaLoading.delete(cur.id);
+}
+}catch(e){/* timeout/failure: keep date title + placeholder, stop */}
 finally{
-ocrLoading.delete(r.id);
-const cur=recordById(r.id);
-if(cur&&cur.url&&needsMeta(cur)){metaLoading.add(cur.id);render(true);backfillMeta()}
-else render(true);
+ocrLoading.delete(r.id);metaLoading.delete(r.id);
+recogFinish(r.id);
+render(true);
 }
 }
 /* ---------- form ---------- */
@@ -1178,24 +1227,38 @@ if(isAttachmentSource(source)&&(!title||isOldPhotoTitle(title)||isDateTitle(titl
 if(url&&(!title||title===url||title===domainOf(url)))title=siteName(url);
 const titleAuto=!title||title===url||title===siteName(url)||(meta.title&&title===meta.title)||(isAttachmentSource(source)&&isDateTitle(title));
 let r;
-if(rec){if(rec.url!==url){const oldThumb=rec.thumbId;rec.thumbId=null;rec.thumbUrl="";rec.thumbSrc="";delete rec.thumbSuspect;delete rec.metaTriedAt;if(oldThumb)blobDel(oldThumb).catch(()=>{})}Object.assign(rec,{url,title,titleAuto,note,tag,savedDate,watchDate});r=rec}
+if(rec){if(rec.url!==url){const oldThumb=rec.thumbId;rec.thumbId=null;rec.thumbUrl="";rec.thumbSrc="";delete rec.thumbSuspect;delete rec.metaTriedAt;if(oldThumb)blobDel(oldThumb).catch(()=>{})}
+/* Manual edit is the one way to re-trigger recognition after it stopped. */
+delete rec.recogDone;
+Object.assign(rec,{url,title,titleAuto,note,tag,savedDate,watchDate});r=rec}
 else{r={id:uid(),url,title,titleAuto,note,tag,savedDate,watchDate,seen:false,fav:false,source:source,attId:pre.attId||null,attType:pre.attType||"",attName:pre.attName||"",thumbId:(pre.thumbId&&!failedThumbIds.has(pre.thumbId))?pre.thumbId:null,thumbUrl:"",createdAt:Date.now()};records.push(r)}
-const pendingJob=(!rec&&typeof pre.pendingJob==="function")?pre.pendingJob:null;
+const pendingJob=(!rec&&typeof pre.pendingJob==="function")?pre.pendingJob
+:(rec&&isAttachmentSource(source)&&rec.attId?makeAttachmentJob(rec):null);
 if(pendingJob)ocrLoading.add(r.id);
 if(url&&(pendingMeta||meta.image||needsMeta(r)))metaLoading.add(r.id);
 saveRecords();close();render();toast(t("saved"));
+/* Save first: recognition now runs in background for at most 5 seconds
+   total, then stops (placeholder/date title kept, recogDone set). */
+const saveStartedAt=Date.now();
+const recogLeft=()=>RECOG_BUDGET_MS-(Date.now()-saveStartedAt);
 if(pendingJob)runPendingJob(r,pendingJob);
 if(pendingMeta){
-pendingMeta.then(async m=>{
+recogStart(r.id);
+withRecogTimeout(pendingMeta,recogLeft()).then(async m=>{
 const cur=recordById(r.id);if(!cur)return;
-await applyMeta(cur,m);
+await applyMeta(cur,m,recogLeft());
 }).catch(()=>{}).finally(()=>{
-metaLoading.delete(r.id);render(true);
-const cur=recordById(r.id);
-if(cur&&needsMeta(cur))backfillMeta();
+metaLoading.delete(r.id);recogFinish(r.id);render(true);
 })}
-else if(meta.image&&(!r.thumbId||r.thumbSuspect))cacheThumb(r,meta.image).then(()=>{metaLoading.delete(r.id);render(true);if(needsMeta(r))backfillMeta()}).catch(()=>{metaLoading.delete(r.id);render(true)});
-else{metaLoading.delete(r.id);render(true);if(needsMeta(r))backfillMeta()}
+else if(meta.image&&(!r.thumbId||r.thumbSuspect)){
+recogStart(r.id);
+cacheThumb(r,meta.image,recogLeft()).catch(()=>{}).finally(()=>{
+metaLoading.delete(r.id);recogFinish(r.id);render(true)});
+}
+else{metaLoading.delete(r.id);
+if(needsMeta(r))backfillMeta();
+else if(!pendingJob){recogStart(r.id);recogFinish(r.id)}
+render(true)}
 };
 }
 /* ---------- FAB: single tap manual add (delayed) / double-tap opens source sheet (album/camera/file native labels, correct source) ---------- */
@@ -1320,19 +1383,24 @@ if(bmp.close)bmp.close();
 return await new Promise(res=>canvas.toBlob(b=>res(b||blob),"image/jpeg",0.85));
 }catch(e){return blob}
 }
-async function ocrText(blob){
-const [worker,small]=await Promise.all([getTessWorker(),downscaleForOcr(blob)]);
-let timer=null;
-try{
-const result=await Promise.race([
-worker.recognize(small,{},{text:true,blocks:false,hocr:false,tsv:false}),
-new Promise((_,rej)=>{timer=setTimeout(()=>rej(new Error("ocr-timeout")),30000)})
-]);
+async function ocrText(blob,budgetMs){
+/* Whole OCR (worker load + downscale + recognize) fits the record's
+   5-second window; on timeout the worker is terminated, not retried. */
+const budget=Math.max(0,Math.min(RECOG_BUDGET_MS,budgetMs==null?RECOG_BUDGET_MS:budgetMs));
+let worker=null;
+const inner=(async()=>{
+const pair=await Promise.all([getTessWorker(),downscaleForOcr(blob)]);
+worker=pair[0];
+const result=await worker.recognize(pair[1],{},{text:true,blocks:false,hocr:false,tsv:false});
 return result.data.text||"";
-}catch(e){
-if(e&&e.message==="ocr-timeout"){tessWorkerPromise=null;try{await worker.terminate()}catch(_){}}
+})();
+try{return await withRecogTimeout(inner,budget)}
+catch(e){
+if(e&&e.message==="recog-timeout"){tessWorkerPromise=null;
+const w=worker;if(w){try{await w.terminate()}catch(_){}}
+else getTessWorker().then(w2=>{tessWorkerPromise=null;return w2.terminate()}).catch(()=>{});}
 throw e;
-}finally{clearTimeout(timer)}
+}
 }
 function cleanOcrLines(text){
 return String(text||"").split(/\n+/).map(s=>s.trim())
@@ -1353,6 +1421,38 @@ if(!lines.length){info.title="";info.note=""}}
 else info.note=text.trim().slice(0,500);
 return info;
 }
+async function extractFileInfo(blob,type,budgetMs,onPdfFirstPage){
+const startedAt=Date.now();const left=()=>Math.max(0,(budgetMs==null?RECOG_BUDGET_MS:budgetMs)-(Date.now()-startedAt));
+let text="";
+if(String(type||"").startsWith("text/"))text=await withRecogTimeout(blob.text(),left());
+else{
+const pair=await withRecogTimeout(Promise.all([getPdfLib(),blob.arrayBuffer()]),left());
+const pdf=await withRecogTimeout(pair[0].getDocument({data:pair[1]}).promise,left());
+const first=await withRecogTimeout(pdf.getPage(1),left());
+if(onPdfFirstPage)onPdfFirstPage(first,left());
+const tc1=await withRecogTimeout(first.getTextContent(),left());
+text+=tc1.items.map(it=>it.str).join(" ")+"\n";
+if(text.trim().length<80&&pdf.numPages>1&&left()>200){
+const rest=[];
+for(let i=2;i<=Math.min(pdf.numPages,5);i++)rest.push(pdf.getPage(i).then(pg=>pg.getTextContent()).then(tc=>tc.items.map(it=>it.str).join(" ")).catch(()=>""));
+const extra=await Promise.race([Promise.all(rest),new Promise(res=>setTimeout(()=>res([]),Math.min(2500,left())))]);
+text+=extra.join("\n");
+}
+}
+const info=text.trim()?extractInfo(text):{url:"",title:"",watchDate:"",note:""};
+if(!info.title)info.title="";
+return info;
+}
+/* Manual-edit re-trigger for an existing attachment record. */
+function makeAttachmentJob(rec){
+const attId=rec.attId,attType=rec.attType||"";
+return async budget=>{
+const att=await blobGet(attId);if(!att||!att.blob)return null;
+const type=attType||att.type||att.blob.type||"";
+if(type.startsWith("image/"))return extractInfo(await ocrText(att.blob,budget),true);
+return extractFileInfo(att.blob,type,budget,null);
+};
+}
 function handleImageBlob(blob,source,name){
 /* Attachment write starts now (tracked in pendingBlobPuts; viewer/export
    await it). Confirm form opens immediately; OCR runs only after 儲存,
@@ -1360,7 +1460,7 @@ function handleImageBlob(blob,source,name){
 const attId="att_"+uid();
 trackBlobPut(attId,blobPut(attId,blob,name||""));
 openForm({prefill:{url:"",title:dateTitle(taipeiToday()),watchDate:"",note:"",source:source,attId:attId,attType:blob.type||"image/jpeg",attName:name||"",savedDate:taipeiToday(),
-pendingJob:async()=>extractInfo(await ocrText(blob),true)}});
+pendingJob:async budget=>extractInfo(await ocrText(blob,budget),true)}});
 }
 function handleFile(file,source){
 if(file.size>8*1024*1024){toast(t("tooBig"));return}
@@ -1376,33 +1476,20 @@ const attId="att_"+uid();
 trackBlobPut(attId,blobPut(attId,file,file.name));
 const pdfThumbId=isPdf?"thumb_"+attId:null;
 openForm({prefill:{url:"",title:dateTitle(taipeiToday()),watchDate:"",note:"",source:"file",attId:attId,attType:isPdf?"application/pdf":"text/plain",attName:file.name,thumbId:pdfThumbId,savedDate:taipeiToday(),
-pendingJob:async()=>{
-let text="";
-if(isTxt)text=await file.text();
-else{
-const [pdfjsLib,buf]=await Promise.all([getPdfLib(),file.arrayBuffer()]);
-const pdf=await pdfjsLib.getDocument({data:buf}).promise;
-const first=await pdf.getPage(1);
+pendingJob:async budget=>{
+const deadline=Date.now()+(budget==null?RECOG_BUDGET_MS:budget);
+return extractFileInfo(file,isPdf?"application/pdf":"text/plain",budget,isPdf?(first)=>{
 (async()=>{try{
 const vp0=first.getViewport({scale:1}),scale=320/Math.max(vp0.width,vp0.height);
 const vp=first.getViewport({scale:scale}),canvas=document.createElement("canvas");
 canvas.width=Math.round(vp.width);canvas.height=Math.round(vp.height);
 await first.render({canvasContext:canvas.getContext("2d"),viewport:vp}).promise;
+if(Date.now()>deadline)throw new Error("recog-timeout");
 const b=await new Promise(res=>canvas.toBlob(res,"image/jpeg",0.85));
-if(b)trackBlobPut(pdfThumbId,blobPut(pdfThumbId,b,""));
+if(b&&Date.now()<=deadline)trackBlobPut(pdfThumbId,blobPut(pdfThumbId,b,""));
 else throw new Error("thumb");
 }catch(e){failedThumbIds.add(pdfThumbId);const r=records.find(x=>x.thumbId===pdfThumbId);if(r){r.thumbId=null;saveRecords();hydrateThumbs(document).catch(()=>{})}}})();
-const tc1=await first.getTextContent();text+=tc1.items.map(it=>it.str).join(" ")+"\n";
-if(text.trim().length<80&&pdf.numPages>1){
-const rest=[];
-for(let i=2;i<=Math.min(pdf.numPages,5);i++)rest.push(pdf.getPage(i).then(pg=>pg.getTextContent()).then(tc=>tc.items.map(it=>it.str).join(" ")).catch(()=>""));
-const extra=await Promise.race([Promise.all(rest),new Promise(res=>setTimeout(()=>res([]),2500))]);
-text+=extra.join("\n");
-}
-}
-const info=text.trim()?extractInfo(text):{url:"",title:"",watchDate:"",note:""};
-if(!info.title)info.title="";
-return info;
+}:null);
 }}});
 }
 document.getElementById("albumInput").addEventListener("change",e=>{const f=e.target.files[0];e.target.value="";if(f)handleFile(f,"album")});
