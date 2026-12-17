@@ -167,7 +167,8 @@ nav .tab.on{color:var(--accent);font-weight:700}
 .confirmBox{background:var(--bg);width:calc(100% - 40px);max-width:420px;border-radius:22px;padding:22px;margin:auto;animation:slideUp .22s ease}
 .overlay.center{align-items:center}
 .confirmBox h3{margin:0 0 8px;font-size:17px}
-.srcOpt{display:flex;align-items:center;gap:14px;width:100%;padding:16px;border-radius:16px;background:var(--surface);border:1px solid var(--border);font-weight:700;font-size:16px;margin-bottom:10px;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.srcOpt{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;padding:16px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-weight:700;font-size:16px;margin-bottom:10px;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.srcCancelBtn{border-radius:999px;text-align:center}
 .srcOpt svg{width:26px;height:26px;display:block;color:var(--accent);flex:none}
 .confirmBox p{color:var(--muted);font-size:14px;line-height:1.6;margin:0 0 16px}
 #camera{position:fixed;inset:0;z-index:60;background:#000;display:none;flex-direction:column}
@@ -413,8 +414,13 @@ return esc(r.title||tagName(r.tag))}
 function recognizingHTML(){return '<span class="recognizing" role="status">'+esc(t("recognizing").replace(/[…\.]+$/,""))+'<span class="dots"><i></i><i></i><i></i></span></span>'}
 function cardHTML(r){
 const srcLab=r.source&&r.source!=="manual"?'<span>'+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span>":"";
-const noteTxt=(r.source==="album"||r.source==="camera"||(r.source==="file"&&String(r.attType||"").startsWith("image/")))?String(r.note||"").split(/\n+/).filter(isGoodOcrLine).join("\n"):r.note;
-const sub=(noteTxt?'<div class="cardNote">'+esc(noteTxt)+"</div>":"")+(r.url?platformRowHTML(r.url):"");
+let noteTxt=(r.source==="album"||r.source==="camera"||(r.source==="file"&&String(r.attType||"").startsWith("image/")))?String(r.note||"").split(/\n+/).filter(isGoodOcrLine).join("\n"):r.note;
+const normTxt=x=>String(x||"").replace(/[\s…\.。・,，、:：;；\-—_()（）\[\]「」『』"']/g,"").toLowerCase();
+const nt=normTxt(r.title),nn=normTxt(noteTxt);
+if(nt&&nn&&(nn.startsWith(nt)||nt.startsWith(nn)||nn.includes(nt)||nt.includes(nn)))noteTxt="";
+const isAttach=isAttachmentSource(r.source);
+const sourceRow=isAttach?'<div class="cardSourceRow">'+(r.source==="camera"?CAM_SVG:r.source==="file"?FILE_SVG:IMG_SVG)+"<span>"+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span></div>":"";
+const sub=isAttach?sourceRow+(noteTxt?'<div class="cardNote">'+esc(noteTxt)+"</div>":"")+(r.url?platformRowHTML(r.url):""):(noteTxt?'<div class="cardNote">'+esc(noteTxt)+"</div>":"")+(r.url?platformRowHTML(r.url):"");
 return '<div class="cardWrap" data-wrap="'+esc(r.id)+'"><div class="cardBg"><div class="favSide">'+STAR_SVG+'</div><button class="delSide" data-delbg="'+esc(r.id)+'">'+esc(t("del"))+'</button></div>'
 +'<article class="card" data-card="'+esc(r.id)+'"><div class="cardTop">'
 +'<div class="thumbSlot" data-thumb="'+esc(r.id)+'">'+((((r.url&&metaLoading.has(r.id))||ocrLoading.has(r.id))&&!r.thumbId&&!r.thumbUrl&&!(r.attType&&r.attType.startsWith("image/")&&r.attId))?'<div class="thumbLoading">'+recognizingHTML()+'</div>':'<img class="thumb" alt="" src="'+placeholderThumb(r.url)+'">')+"</div>"
@@ -424,7 +430,7 @@ return '<div class="cardWrap" data-wrap="'+esc(r.id)+'"><div class="cardBg"><div
 +'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+"</div>"
 :'<div class="cardBody"><div class="cardTitle"><i class="dot"></i><span>'+displayTitleHTML(r)+"</span></div>"
 +sub
-+'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+srcLab+"</div>")
++'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+(isAttach?"":srcLab)+"</div>")
 +"</div></div>"
 +'<div class="cardActions">'
 +'<button data-act="seen" data-id="'+esc(r.id)+'" class="seenBtn'+(r.seen?" on":"")+'" aria-pressed="'+(r.seen?"true":"false")+'" aria-label="'+esc(r.seen?t("seen"):t("markSeen"))+'" title="'+esc(r.seen?t("seen"):t("markSeen"))+'">'+(r.seen?CHECK_ON_SVG:CHECK_SVG)+"</button>"
@@ -1086,7 +1092,7 @@ root.innerHTML='<div class="overlay" id="srcOverlay"><div class="sheet"><h2>'+es
 +'<label class="srcOpt" for="albumInput">'+IMG_SVG+"<span>"+esc(t("sourceAlbum"))+"</span></label>"
 +'<label class="srcOpt" for="cameraInput">'+CAM_SVG+"<span>"+esc(t("sourceCamera"))+"</span></label>"
 +'<label class="srcOpt" for="fileInput">'+FILE_SVG+"<span>"+esc(t("sourceFile"))+"</span></label>"
-+'<button class="bigBtn" id="srcCancel">'+esc(t("cancel"))+"</button></div></div>";
++'<button class="bigBtn srcCancelBtn" id="srcCancel">'+esc(t("cancel"))+"</button></div></div>";
 const ov=document.getElementById("srcOverlay");
 function close(){root.innerHTML=""}
 ov.addEventListener("click",e=>{if(e.target===ov)close()});
