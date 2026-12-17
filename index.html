@@ -448,7 +448,10 @@ if(key)src=await blobURL(key);
 if(!src&&r.thumbUrl)src=r.thumbUrl;
 if(src&&slot.isConnected){
 const img=document.createElement("img");img.className="thumb";img.alt="";img.referrerPolicy="no-referrer";
-img.onerror=()=>{if(src&&src.includes("instagram.com/p/")&&src.includes("size=l")){const alt=src.replace("size=l","size=m");if(r.thumbUrl===src){r.thumbUrl=alt;saveRecords()}src=alt;img.src=alt;return}
+img.onerror=()=>{if(src&&src.includes("instagram.com/p/")&&src.includes("size=l")){const alt=src.replace("size=l","size=m");if(r.thumbUrl===src){r.thumbUrl=alt;r.thumbSrc=alt;saveRecords()}src=alt;img.src=alt;return}
+/* v54: meta/direct image failed to load -> thum.io screenshot -> placeholder */
+const th=(r.url&&src&&!src.startsWith("blob:"))?thumThumb(r.url):"";
+if(th&&src!==th){r.thumbUrl=th;r.thumbSrc=th;saveRecords();src=th;img.src=th;return}
 if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords()}if(slot.isConnected&&img.isConnected)slot.innerHTML='<img class="thumb" alt="" src="'+placeholderThumb(r.url)+'">'};
 img.src=src;slot.innerHTML="";slot.appendChild(img);
 }
@@ -678,6 +681,15 @@ if(/(^|\.)threads\.(com|net)$/.test(host)||/(^|\.)(facebook\.com|fb\.watch|fb\.c
 return "https://api.microlink.io/?url="+encodeURIComponent(u)+"&meta=false&embed=image.url";
 return "";
 }
+/* v54: screenshot fallback (thum.io) when meta/direct candidate fails.
+   Order: real meta image > IG direct > thum.io screenshot > platform
+   placeholder. Loaded via <img> as thumbUrl; placeholder only if the
+   screenshot <img> itself errors. */
+function thumThumb(url){
+const u=String(url||"");
+if(!/^https?:\/\//i.test(u))return "";
+return "https://image.thum.io/get/width/640/"+u;
+}
 function fetchJson(url,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||12000);
 const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onAbort,{once:true})}
 const done=()=>{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)};
@@ -793,6 +805,7 @@ if(m.image&&!yt){meta.image=m.image;meta.imageScore=m.imageScore||150}
 }
 }catch(e){/* fail/timeout/rate-limit: fall through to direct candidate */}
 if(!meta.image&&directCand){meta.image=directCand;meta.imageScore=140;meta.imageDirect=true}
+if(!meta.image){const th=thumThumb(url);if(th){meta.image=th;meta.imageScore=100;meta.imageDirect=true}}
 if(meta.image)preloadThumb(meta.image);
 metaCacheSet(url,meta);
 return meta;
@@ -1320,6 +1333,14 @@ try{if(!localStorage.getItem("lc_v53_direct_thumb_retry")){
 let cleared=false;
 for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
 localStorage.setItem("lc_v53_direct_thumb_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+/* v54 one-time: thum.io screenshot fallback after meta/direct failure.
+   Records that failed before get ONE more 12s attempt. */
+try{if(!localStorage.getItem("lc_v54_thum_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
+localStorage.setItem("lc_v54_thum_retry","1");
 if(cleared)saveRecords();
 }}catch(e){}
 render();
