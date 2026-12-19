@@ -77,7 +77,6 @@ main{padding:6px 16px 20px;max-width:640px;margin:0 auto;animation:fadeIn .22s e
 .cardBg .favSide{background:#E9B44C;color:#fff;display:flex;align-items:center;padding:0 20px}
 .cardBg .favSide svg{width:22px;height:22px;display:block;fill:#fff}
 .cardBg .delSide{background:#D9534F;color:#fff;display:flex;align-items:center;padding:0 22px;font-size:15px;font-weight:700}
-.cardWrap{content-visibility:auto;contain-intrinsic-size:auto 150px}
 .card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px 14px 6px;box-shadow:var(--shadow);touch-action:pan-y;transition:transform .22s ease,opacity .3s ease}
 .cardTop{display:flex;gap:12px;height:78px;flex:none;align-items:center}
 .card.deleting{opacity:0}
@@ -233,6 +232,7 @@ nav .tab.on{color:var(--accent);font-weight:700}
 #busy.open{display:flex}
 .hiddenInput{position:absolute;left:0;top:0;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden;font-size:16px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (pointer:coarse){.recognizing,.recognizing .dots i{animation:none}}
 </style>
 </head>
 <body>
@@ -383,7 +383,7 @@ function idb(){if(dbPromise)return dbPromise;dbPromise=new Promise((res,rej)=>{c
 async function blobPut(key,blob,name){const db=await idb();return new Promise((res,rej)=>{const tx=db.transaction("blobs","readwrite");tx.objectStore("blobs").put({blob:blob,type:blob.type,name:name||""},key);tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
 const pendingBlobPuts=new Map();
 const failedThumbIds=new Set();
-function trackBlobPut(key,promise){const p=Promise.resolve(promise).catch(()=>{});pendingBlobPuts.set(key,p);p.finally(()=>{if(pendingBlobPuts.get(key)===p)pendingBlobPuts.delete(key);if(records.some(r=>r.attId===key||r.thumbId===key))hydrateThumbs(document).catch(()=>{})});return p}
+function trackBlobPut(key,promise){const p=Promise.resolve(promise).catch(()=>{});pendingBlobPuts.set(key,p);p.finally(()=>{if(pendingBlobPuts.get(key)===p)pendingBlobPuts.delete(key);if(records.some(r=>r.attId===key||r.thumbId===key))try{hydrateThumbs(document)}catch(e){}});return p}
 async function blobGet(key){if(!key)return null;if(pendingBlobPuts.has(key))await pendingBlobPuts.get(key);const db=await idb();return new Promise((res,rej)=>{const rq=db.transaction("blobs").objectStore("blobs").get(key);rq.onsuccess=()=>res(rq.result||null);rq.onerror=()=>rej(rq.error)})}
 async function blobDel(key){if(!key)return;if(pendingBlobPuts.has(key))await pendingBlobPuts.get(key);try{const db=await idb();db.transaction("blobs","readwrite").objectStore("blobs").delete(key)}catch(e){}}
 async function blobKeys(){const db=await idb();return new Promise((res,rej)=>{const rq=db.transaction("blobs").objectStore("blobs").getAllKeys();rq.onsuccess=()=>res(rq.result);rq.onerror=()=>rej(rq.error)})}
@@ -498,26 +498,36 @@ return '<div class="cardWrap" data-wrap="'+esc(r.id)+'"><div class="cardBg"><div
 +'<button data-act="del" data-id="'+esc(r.id)+'" aria-label="'+esc(t("del"))+'" title="'+esc(t("del"))+'">'+TRASH_SVG+"</button>"
 +"</div></article></div>";
 }
-async function hydrateThumbs(root){
-for(const slot of root.querySelectorAll("[data-thumb]")){
-const r=records.find(x=>x.id===slot.dataset.thumb);if(!r)continue;
+async function hydrateOneThumb(slot){
+const r=records.find(x=>x.id===slot.dataset.thumb);if(!r||!slot.isConnected)return;
 const key=r.thumbId||(r.attType&&r.attType.startsWith("image/")?r.attId:null);
+const sig=(key||"")+"|"+(r.thumbUrl||"")+"|"+(r.url||"");
+if(slot.dataset.hydrated===sig&&slot.querySelector(".thumb"))return;
 let src=null;
-if(key)src=await blobURL(key);
+if(key){try{src=await blobURL(key)}catch(e){}}
 if(!src&&r.thumbUrl)src=r.thumbUrl;
 if(!src&&r.url){const cand=directThumbCandidate(r.url);if(cand){src=cand;if(applyDirectThumbImmediately(r))saveRecords()}}
-if(!src&&slot.isConnected&&!slot.querySelector(".thumb,.thumbLoading")){slot.innerHTML="";slot.style.backgroundImage="url(\""+placeholderThumb(r.url)+"\")"}
-if(src&&slot.isConnected){
+if(!slot.isConnected)return;
+if(!src){if(!slot.querySelector(".thumb,.thumbLoading")){slot.innerHTML="";slot.style.backgroundImage="url(\""+placeholderThumb(r.url)+"\")"}return}
+slot.dataset.hydrated=sig;
 const img=document.createElement("img");img.className="thumb";img.alt="";img.referrerPolicy="no-referrer";img.loading="lazy";img.decoding="async";
 img.onerror=()=>{if(src&&src.includes("instagram.com/p/")&&src.includes("size=l")){const alt=src.replace("size=l","size=m");if(r.thumbUrl===src){r.thumbUrl=alt;r.thumbSrc=alt;saveRecords()}src=alt;img.src=alt;return}
-/* meta/direct image failed -> screenshot (never social) -> placeholder.
-   img stays off-DOM until onload, so no blank/broken-image ? ever shows. */
 const th=(r.url&&src&&!src.startsWith("blob:"))?thumThumb(r.url):"";
 if(th&&src!==th){r.thumbUrl=th;r.thumbSrc=th;saveRecords();src=th;img.src=th;return}
-if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords()}if(slot.isConnected){slot.innerHTML="";slot.style.backgroundImage="url(\""+placeholderThumb(r.url)+"\")"}};
+if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords()}delete slot.dataset.hydrated;if(slot.isConnected){slot.innerHTML="";slot.style.backgroundImage="url(\""+placeholderThumb(r.url)+"\")"}};
 img.onload=()=>{if(slot.isConnected){slot.innerHTML="";slot.appendChild(img)}};img.src=src;if(img.complete&&img.naturalWidth>0&&slot.isConnected){slot.innerHTML="";slot.appendChild(img)}
 }
-}}
+let thumbObserver=null;
+function hydrateThumbs(root){
+const slots=[...root.querySelectorAll("[data-thumb]")];
+if(!slots.length)return;
+if("IntersectionObserver" in window){
+if(!thumbObserver)thumbObserver=new IntersectionObserver(es=>{for(const e of es){if(e.isIntersecting){thumbObserver.unobserve(e.target);hydrateOneThumb(e.target).catch(()=>{})}}},{rootMargin:"300px 0px"});
+slots.forEach(slot=>thumbObserver.observe(slot));
+}else{
+(async()=>{let n=0;for(const slot of slots){await hydrateOneThumb(slot).catch(()=>{});if(++n%4===0)await new Promise(r=>setTimeout(r,0))}})();
+}
+}
 let navCacheKey="";
 function renderNav(){
 const navKey=state.tab+"|"+settings.lang+"|"+settings.palette+"|"+settings.appearance;
@@ -541,7 +551,7 @@ let searchComposing=false,pendingRender=null;
 /* v78: background work (meta backfill / OCR) must not rebuild the whole
    page per record — coalesce into at most one render per 120ms. */
 let renderTimer=null;
-function scheduleRender(keepScroll){if(renderTimer)return;renderTimer=setTimeout(()=>{renderTimer=null;try{render(keepScroll)}catch(e){}},120)}
+function scheduleRender(keepScroll){if(renderTimer)return;renderTimer=setTimeout(()=>{renderTimer=null;try{render(keepScroll)}catch(e){}},350)}
 function render(keepScroll){
 /* Never recreate the search input mid-IME-composition (Zhuyin ㄅㄆㄇ):
    destroying the focused input kills composition and resets the cursor,
@@ -1010,7 +1020,7 @@ if(n>0){recogPending.set(id,n);return}
 recogPending.delete(id);metaLoading.delete(id);ocrLoading.delete(id);const cur=recordById(id);
 if(cur){if(needsAuthorTitle(cur)){delete cur.recogDone;cur.authorTitlePending=true;saveRecords()}
 else if(!cur.recogDone||cur.authorTitlePending){cur.recogDone=true;delete cur.authorTitlePending;saveRecords()}}
-try{render(true)}catch(e){}}
+try{scheduleRender(true)}catch(e){}}
 function withRecogTimeout(promise,ms){return Promise.race([promise,
 new Promise((_,rej)=>setTimeout(()=>rej(new Error("recog-timeout")),Math.max(0,ms)))])}
 const fetchMetaInflight={};
@@ -1127,7 +1137,7 @@ recogFinish(r.id);
 scheduleRender(true);
 }
 }
-await Promise.all([worker(),worker(),worker()]);
+const nw=(navigator.maxTouchPoints>0)?1:3;await Promise.all(Array.from({length:nw},()=>worker()));
 }while(backfillAgain);
 }catch(e){}
 backfilling=false;
@@ -1282,7 +1292,6 @@ render(true)}
 }
 /* ---------- FAB: single tap manual add (delayed) / double-tap opens source sheet (album/camera/file native labels, correct source) ---------- */
 function openSourceSheet(){
-preloadOcr();
 const root=document.getElementById("modalRoot");
 root.innerHTML='<div class="overlay" id="srcOverlay"><div class="sheet"><h2>'+esc(t("add"))+"</h2>"
 +'<label class="srcOpt" for="albumInput">'+IMG_SVG+"<span>"+esc(t("sourceAlbum"))+"</span></label>"
@@ -1310,7 +1319,7 @@ if(waiting){cancelWaiting();openSourceSheet();return}
 waiting=true;
 manualTimer=setTimeout(()=>{if(!waiting)return;waiting=false;openForm({})},380);
 }
-fab.addEventListener("pointerdown",e=>{preloadOcr();startPress(e.clientX,e.clientY)});
+fab.addEventListener("pointerdown",e=>{startPress(e.clientX,e.clientY)});
 fab.addEventListener("pointermove",e=>movePress(e.clientX,e.clientY));
 fab.addEventListener("pointerup",()=>finishPress());
 fab.addEventListener("touchstart",e=>{const t=e.changedTouches[0];if(!active)startPress(t.clientX,t.clientY)},{passive:true});
@@ -1323,7 +1332,6 @@ fab.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();if(e.det
 /* ---------- camera ---------- */
 let camStream=null;
 async function openCamera(){
-preloadOcr();
 const cam=document.getElementById("camera");
 document.getElementById("camTitle").textContent=t("app");
 document.getElementById("camHint").textContent=t("camHint");
@@ -1716,15 +1724,17 @@ if(cleared)saveRecords();
 }}catch(e){}
 try{render()}catch(e){try{renderNav()}catch(_){}}
 try{scheduleReminders()}catch(e){}
-try{backfillMeta()}catch(e){}
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")backfillMeta()});
-window.addEventListener("pageshow",()=>backfillMeta());
+let lastBackfillKick=0;
+function kickBackfill(){const now=Date.now();if(now-lastBackfillKick<30000)return;lastBackfillKick=now;try{backfillMeta()}catch(e){}}
+setTimeout(kickBackfill,2500);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")kickBackfill()});
+window.addEventListener("pageshow",e=>{if(e.persisted)kickBackfill()});
 /* v32: preload OCR shortly after first render instead of waiting for a
    4s idle window; PDF.js waits for idle so the two CDNs do not compete
    with first paint / thumbnail backfill. */
-if(window.requestIdleCallback)requestIdleCallback(()=>preloadOcr(),{timeout:10000});else setTimeout(preloadOcr,6000);
-if(window.requestIdleCallback)requestIdleCallback(()=>preloadPdf(),{timeout:8000});
-else setTimeout(preloadPdf,5000);
+/* v79: no OCR/PDF preload on open — Tesseract worker + language data
+   froze iPhone Safari (Mac was fine). Both load on demand when the
+   user actually picks a photo/file. */
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
 window.addEventListener("load",()=>{navigator.serviceWorker.register("sw.js").catch(()=>{})});
 }

@@ -1,5 +1,5 @@
 "use strict";
-const CACHE = "link-calendar-web-v78";
+const CACHE = "link-calendar-web-v79";
 /* Pinned-version CDN assets for OCR / PDF. Kept in a separate cache that
    survives app version bumps, so the second open does not re-download
    the tesseract core, language data, or pdf.js. */
@@ -24,8 +24,12 @@ function isCdnAsset(url) {
 }
 
 self.addEventListener("install", (event) => {
+  // Cache shell files individually: one failed icon must not abort the
+  // whole install and leave the old SW in control (iOS is strict here).
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting())
+    caches.open(CACHE)
+      .then((cache) => Promise.all(SHELL.map((u) => cache.add(u).catch(() => {}))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -33,7 +37,8 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== CDN_CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+      // No clients.claim(): switching controller mid-page on iOS
+      // standalone can reload-loop; next navigation picks up v79.
   );
 });
 
@@ -71,13 +76,23 @@ self.addEventListener("fetch", (event) => {
     url.pathname.endsWith("/index.html") ||
     url.pathname.endsWith("/manifest.webmanifest");
   if (isPage) {
-    event.respondWith(
-      fetch(event.request, { cache: "no-store" }).then((res) => {
+    // Network-first WITH timeout: on slow 4G a hanging fetch left the
+    // iPhone page blank/unresponsive while Mac Wi-Fi was fine. After
+    // 3.5s fall back to the cached shell instead of waiting forever.
+    const network = fetch(event.request, { cache: "no-store" }).then((res) => {
         if (res && res.ok) {
           const copy = res.clone();
           caches.open(CACHE).then((cache) => cache.put(event.request, copy));
         }
         return res;
+      });
+    const timeout = new Promise((resolve) => setTimeout(() => resolve(null), 3500));
+    event.respondWith(
+      Promise.race([network, timeout]).then((res) => {
+        if (res) return res;
+        return caches.match(event.request, { ignoreSearch: true })
+          .then((cached) => cached || caches.match("./index.html"))
+          .then((cached) => cached || network);
       }).catch(() =>
         caches.match(event.request, { ignoreSearch: true })
           .then((cached) => cached || caches.match("./index.html"))
