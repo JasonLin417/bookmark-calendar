@@ -77,7 +77,8 @@ main{padding:6px 16px 20px;max-width:640px;margin:0 auto;animation:fadeIn .22s e
 .cardBg .favSide{background:#E9B44C;color:#fff;display:flex;align-items:center;padding:0 20px}
 .cardBg .favSide svg{width:22px;height:22px;display:block;fill:#fff}
 .cardBg .delSide{background:#D9534F;color:#fff;display:flex;align-items:center;padding:0 22px;font-size:15px;font-weight:700}
-.card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px 14px 6px;box-shadow:var(--shadow);touch-action:pan-y;transition:transform .22s ease,opacity .3s ease;will-change:transform}
+.cardWrap{content-visibility:auto;contain-intrinsic-size:auto 150px}
+.card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px 14px 6px;box-shadow:var(--shadow);touch-action:pan-y;transition:transform .22s ease,opacity .3s ease}
 .cardTop{display:flex;gap:12px;height:78px;flex:none;align-items:center}
 .card.deleting{opacity:0}
 .thumbSlot{width:72px;height:78px;min-width:72px;min-height:78px;border-radius:14px;flex:none;position:relative;overflow:hidden;background-color:var(--surface2);background-size:cover;background-position:center}
@@ -507,7 +508,7 @@ if(!src&&r.thumbUrl)src=r.thumbUrl;
 if(!src&&r.url){const cand=directThumbCandidate(r.url);if(cand){src=cand;if(applyDirectThumbImmediately(r))saveRecords()}}
 if(!src&&slot.isConnected&&!slot.querySelector(".thumb,.thumbLoading")){slot.innerHTML="";slot.style.backgroundImage="url(\""+placeholderThumb(r.url)+"\")"}
 if(src&&slot.isConnected){
-const img=document.createElement("img");img.className="thumb";img.alt="";img.referrerPolicy="no-referrer";
+const img=document.createElement("img");img.className="thumb";img.alt="";img.referrerPolicy="no-referrer";img.loading="lazy";img.decoding="async";
 img.onerror=()=>{if(src&&src.includes("instagram.com/p/")&&src.includes("size=l")){const alt=src.replace("size=l","size=m");if(r.thumbUrl===src){r.thumbUrl=alt;r.thumbSrc=alt;saveRecords()}src=alt;img.src=alt;return}
 /* meta/direct image failed -> screenshot (never social) -> placeholder.
    img stays off-DOM until onload, so no blank/broken-image ? ever shows. */
@@ -517,7 +518,11 @@ if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords()}if(slot.isConnected
 img.onload=()=>{if(slot.isConnected){slot.innerHTML="";slot.appendChild(img)}};img.src=src;if(img.complete&&img.naturalWidth>0&&slot.isConnected){slot.innerHTML="";slot.appendChild(img)}
 }
 }}
+let navCacheKey="";
 function renderNav(){
+const navKey=state.tab+"|"+settings.lang+"|"+settings.palette+"|"+settings.appearance;
+if(navKey===navCacheKey&&document.getElementById("bottomNav").children.length)return;
+navCacheKey=navKey;
 const tabs=[["calendar",CAL_SVG,t("calendar")],["all",LAYERS_SVG,t("all")]];
 const tabs2=[["tags",TAG_SVG,t("tags")],["mine",PERSON_SVG,t("mine")]];
 const tabHTML=([id,ic,lab])=>'<button class="tab'+(state.tab===id?" on":"")+'" data-tab="'+id+'"><span class="ic">'+ic+"</span><span>"+esc(lab)+"</span></button>";
@@ -533,6 +538,10 @@ state.tab=id;render();
 bindFab();
 }
 let searchComposing=false,pendingRender=null;
+/* v78: background work (meta backfill / OCR) must not rebuild the whole
+   page per record — coalesce into at most one render per 120ms. */
+let renderTimer=null;
+function scheduleRender(keepScroll){if(renderTimer)return;renderTimer=setTimeout(()=>{renderTimer=null;try{render(keepScroll)}catch(e){}},120)}
 function render(keepScroll){
 /* Never recreate the search input mid-IME-composition (Zhuyin ㄅㄆㄇ):
    destroying the focused input kills composition and resets the cursor,
@@ -610,11 +619,14 @@ const inp=v.querySelector("#searchInput");
 /* Typing only refreshes the results list below; the search input itself is
    never recreated, so IME composition (Zhuyin) and the cursor stay intact
    and text is entered left-to-right in order (ㄅㄆㄇ stays ㄅㄆㄇ). */
+let searchTimer=null;
 function updateResults(){
 state.search=inp.value;
+clearTimeout(searchTimer);
+searchTimer=setTimeout(()=>{
 const box=v.querySelector("#searchResults");
 if(box){box.innerHTML=allResultsHTML();bindCards(v);hydrateThumbs(box)}
-}
+},120)}
 inp.addEventListener("compositionstart",()=>{searchComposing=true});
 inp.addEventListener("compositionend",()=>{
 searchComposing=false;
@@ -992,7 +1004,7 @@ const recogPending=new Map();
 function recogStart(id){recogPending.set(id,(recogPending.get(id)||0)+1);
 /* Hard stop: at 8s the spinner/title animation ends even if a fetch
    is still unwinding; recogFinish renders the final static state. */
-setTimeout(()=>{if(recogPending.has(id)){metaLoading.delete(id);ocrLoading.delete(id);try{render(true)}catch(e){}}},RECOG_BUDGET_MS+50)}
+setTimeout(()=>{if(recogPending.has(id)){metaLoading.delete(id);ocrLoading.delete(id);scheduleRender(true)}},RECOG_BUDGET_MS+50)}
 function recogFinish(id){const n=(recogPending.get(id)||1)-1;
 if(n>0){recogPending.set(id,n);return}
 recogPending.delete(id);metaLoading.delete(id);ocrLoading.delete(id);const cur=recordById(id);
@@ -1084,7 +1096,7 @@ await cacheThumb(r,meta.image,budgetMs,!!meta.imageDirect);changed=true}
 if(changed)saveRecords();
 return changed;
 }
-let backfilling=false,backfillAgain=false;
+let backfilling=false,backfillAgain=false;const backfillAttempted=new Set();
 /* One 8-second attempt per record per open, then stop (recogDone) —
    EXCEPT social creator titles: unknown creator retries on every
    open / foreground until found (needsAuthorTitle). */
@@ -1094,15 +1106,15 @@ backfilling=true;
 try{
 do{
 backfillAgain=false;
-const queue=records.slice().filter(r=>needsMeta(r));
+const queue=records.slice().filter(r=>needsMeta(r)&&!backfillAttempted.has(r.id));
 /* v69: queued records are not "loading" yet — spinner starts per worker. */
 let idx=0;
 async function worker(){
 while(idx<queue.length){
 const r=queue[idx++];
 if(!needsMeta(r)){metaLoading.delete(r.id);continue}
-metaLoading.add(r.id);render(true);
-if(applyDirectThumbImmediately(r)){saveRecords();render(true)}
+backfillAttempted.add(r.id);metaLoading.add(r.id);scheduleRender(true);
+if(applyDirectThumbImmediately(r)){saveRecords();scheduleRender(true)}
 recogStart(r.id);
 const startedAt=Date.now();
 try{const force=!!r.thumbSuspect||needsAuthorTitle(r);
@@ -1112,7 +1124,7 @@ if(cur)await applyMeta(cur,meta,RECOG_BUDGET_MS-(Date.now()-startedAt));
 }catch(e){}
 metaLoading.delete(r.id);
 recogFinish(r.id);
-render(true);
+scheduleRender(true);
 }
 }
 await Promise.all([worker(),worker(),worker()]);
@@ -1125,7 +1137,7 @@ backfilling=false;
    OCR + any link meta for a URL found by OCR share the same 8s window. */
 async function runPendingJob(r,job){
 recogStart(r.id);
-ocrLoading.add(r.id);render(true);
+ocrLoading.add(r.id);scheduleRender(true);
 const startedAt=Date.now();const left=()=>RECOG_BUDGET_MS-(Date.now()-startedAt);
 const hadUrl=!!(recordById(r.id)&&recordById(r.id).url);
 try{
@@ -1141,7 +1153,7 @@ if(info.watchDate&&!cur.watchDate){cur.watchDate=info.watchDate;changed=true}
 }
 if(changed)saveRecords();
 if(!hadUrl&&cur.url&&needsMeta(cur)&&left()>200){
-metaLoading.add(cur.id);render(true);
+metaLoading.add(cur.id);scheduleRender(true);
 try{const meta=await fetchMeta(cur.url,false,left());
 const cur2=recordById(r.id);if(cur2)await applyMeta(cur2,meta,left())}catch(e){}
 metaLoading.delete(cur.id);
@@ -1150,7 +1162,7 @@ metaLoading.delete(cur.id);
 finally{
 ocrLoading.delete(r.id);metaLoading.delete(r.id);
 recogFinish(r.id);
-render(true);
+scheduleRender(true);
 }
 }
 /* ---------- reminder notifications (web: only while page open) ---------- */
@@ -1710,7 +1722,7 @@ window.addEventListener("pageshow",()=>backfillMeta());
 /* v32: preload OCR shortly after first render instead of waiting for a
    4s idle window; PDF.js waits for idle so the two CDNs do not compete
    with first paint / thumbnail backfill. */
-setTimeout(preloadOcr,600);
+if(window.requestIdleCallback)requestIdleCallback(()=>preloadOcr(),{timeout:10000});else setTimeout(preloadOcr,6000);
 if(window.requestIdleCallback)requestIdleCallback(()=>preloadPdf(),{timeout:8000});
 else setTimeout(preloadPdf,5000);
 if("serviceWorker" in navigator&&(location.protocol==="https:"||location.hostname==="localhost"||location.hostname==="127.0.0.1")){
