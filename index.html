@@ -27,7 +27,7 @@ html,body{margin:0;padding:0}
 body{font-family:-apple-system,BlinkMacSystemFont,"PingFang TC","Hiragino Sans","Noto Sans TC","Noto Sans JP","Noto Sans KR",sans-serif;background:var(--bg);color:var(--text);transition:background .2s,color .2s;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0;-webkit-appearance:none;appearance:none}
 button:active{background:transparent}
-input,textarea,select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 12px;width:100%;outline:none}
+input,textarea,select{direction:ltr;text-align:left;unicode-bidi:plaintext;font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:11px 12px;width:100%;outline:none}
 input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 :root{--bg:#FBF6EE;--surface:#FFFDF8;--surface2:#F3E9DA;--text:#3D2E26;--muted:#9A8578;--accent:#C96F4A;--accentSoft:#F6E0D2;--border:#EADBCB;--shadow:0 4px 18px rgba(120,80,50,.10)}
 [data-palette="sage"]{--bg:#F4F6F0;--surface:#FCFDF9;--surface2:#E6EBDD;--text:#2F3A2C;--muted:#84907C;--accent:#7A9271;--accentSoft:#E2EAD9;--border:#DCE3D2}
@@ -40,7 +40,9 @@ input:focus,textarea:focus,select:focus{border-color:var(--accent)}
 [data-theme="dark"][data-palette="sakura"]{--bg:#261A1D;--surface:#352429;--surface2:#422E34;--text:#F5E4E7;--muted:#BC9AA1;--accent:#E09CA9;--accentSoft:#4B3138;--border:#4E363D}
 [data-theme="dark"][data-palette="grape"]{--bg:#1E1829;--surface:#2A2139;--surface2:#352A48;--text:#ECE4F7;--muted:#AC9CC4;--accent:#B096D6;--accentSoft:#3D2F55;--border:#44365E}
 header{position:sticky;top:0;z-index:20;background:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 18px 8px;display:flex;align-items:center;gap:10px;transition:background .2s}
-header img{width:38px;height:38px;border-radius:10px}
+header img{width:52px;height:52px;border-radius:13px}
+.appEn{font-size:11px;font-weight:700;letter-spacing:2px;color:var(--accent)}
+.appSlogan{font-size:13px;color:var(--muted)}
 header h1{font-size:20px;margin:0;letter-spacing:.02em}
 header .spacer{flex:1}
 .iconBtn{width:38px;height:38px;border-radius:50%;background:var(--surface);border:1px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:17px;transition:transform .2s,background .2s}
@@ -63,8 +65,8 @@ main{padding:6px 16px 20px;max-width:640px;margin:0 auto;animation:fadeIn .22s e
 .day.sel.today{color:#fff}
 .day.sel::before{content:"";position:absolute;left:50%;top:50%;width:min(46px,calc(100% - 4px));aspect-ratio:1;transform:translate(-50%,-50%);border-radius:14px;background:var(--accent);box-shadow:0 3px 10px rgba(0,0,0,.14)}
 [data-theme="dark"] .day.sel::before{background:var(--accent);background:color-mix(in srgb,var(--accent) 76%,#000)}
-.dots{display:flex;gap:3px;height:6px;align-items:center;justify-content:center}
-.dots i{width:6px;height:6px;border-radius:50%;display:block}
+.dots{display:flex;gap:2.5px;height:5px;align-items:center;justify-content:center}
+.dots i{width:5px;height:5px;border-radius:50%;display:block}
 .day.sel .dots i{background:#fff!important}
 .dateTitle{font-weight:700;margin:18px 2px 10px;font-size:15px}
 .empty{text-align:center;color:var(--muted);padding:36px 16px;font-size:14px;line-height:1.7}
@@ -75,12 +77,17 @@ main{padding:6px 16px 20px;max-width:640px;margin:0 auto;animation:fadeIn .22s e
 .cardBg .favSide{background:#E9B44C;color:#fff;display:flex;align-items:center;padding:0 20px}
 .cardBg .favSide svg{width:22px;height:22px;display:block;fill:#fff}
 .cardBg .delSide{background:#D9534F;color:#fff;display:flex;align-items:center;padding:0 22px;font-size:15px;font-weight:700}
-.card{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:12px 12px 2px;box-shadow:var(--shadow);touch-action:pan-y;transition:transform .22s ease,opacity .3s ease;will-change:transform}
-.cardTop{display:flex;gap:12px}
+.card{position:relative;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:14px 14px 6px;box-shadow:var(--shadow);touch-action:pan-y;transition:transform .22s ease,opacity .3s ease;will-change:transform}
+.cardTop{display:flex;gap:12px;height:78px;flex:none;align-items:center}
 .card.deleting{opacity:0}
-.thumb{width:64px;height:64px;border-radius:14px;flex:none;object-fit:cover;background:var(--surface2)}
-.thumbBlock{width:64px;height:64px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:800}
-.thumbLoading{width:64px;height:64px;border-radius:14px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;background:linear-gradient(110deg,var(--surface2) 30%,var(--accentSoft) 50%,var(--surface2) 70%);background-size:200% 100%;color:var(--muted);font-size:11px;font-weight:700;animation:shimmer 1.6s ease-in-out infinite}
+.thumbSlot{width:72px;height:78px;min-width:72px;min-height:78px;border-radius:14px;flex:none;position:relative;overflow:hidden;background-color:var(--surface2);background-size:cover;background-position:center}
+.thumbSlot>.thumb,.thumbSlot>.thumbLoading{position:absolute;inset:0;width:100%;height:100%}
+.thumb{display:block;width:100%;height:100%;object-position:center;border-radius:14px;flex:none;object-fit:cover;background:var(--surface2)}
+.thumbBlock{width:72px;height:78px;border-radius:14px;flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;font-weight:800}
+.thumbLoading{width:64px;height:64px;padding:4px;text-align:center;border-radius:14px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;background:var(--surface2);color:var(--accent);font-size:11px;font-weight:700}
+.thumbSpinner{width:26px;height:26px;border-radius:50%;border:3px solid var(--accentSoft);border-top-color:var(--accent);animation:thumbSpin .8s linear infinite;flex:none}
+@keyframes thumbSpin{to{transform:rotate(360deg)}}
+.recognizingStatic{color:var(--accent);font-weight:700}
 .recognizing{display:inline-flex;align-items:center;gap:2px;color:var(--accent);font-weight:700;animation:recogPulse 1.4s ease-in-out infinite}
 .recognizing .dots{display:inline-flex;gap:2px;margin-left:2px}
 .recognizing .dots i{width:4px;height:4px;border-radius:50%;background:var(--accent);animation:dotPulse 1.2s ease-in-out infinite}
@@ -88,24 +95,26 @@ main{padding:6px 16px 20px;max-width:640px;margin:0 auto;animation:fadeIn .22s e
 @keyframes shimmer{0%{background-position:120% 0}100%{background-position:-80% 0}}
 @keyframes recogPulse{0%,100%{opacity:.55}50%{opacity:1}}
 @keyframes dotPulse{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-2px)}}
-@media (prefers-reduced-motion:reduce){.thumbLoading,.recognizing,.recognizing .dots i{animation:none}}
-.cardBody{flex:1;min-width:0}
-.cardTitle{font-weight:700;font-size:15px;line-height:1.35;display:flex;gap:7px;align-items:flex-start;word-break:break-word}
-.cardTitle .dot{width:8px;height:8px;border-radius:50%;background:var(--accent);flex:none;margin-top:6px}
-.cardTitle span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+@media (prefers-reduced-motion:reduce){.thumbLoading,.thumbSpinner,.recognizing,.recognizing .dots i{animation:none}}
+.cardBody{flex:1;min-width:0;height:78px;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+.cardTitle{font-weight:700;font-size:15px;line-height:1.35;display:flex;gap:7px;align-items:center;min-width:0}
+.cardTitle .dot{display:none}
+.titleIcon{display:inline-flex;width:18px;height:18px;flex:none;align-items:center;justify-content:center;font-size:15px;font-weight:800}
+.titleIcon svg{width:18px;height:18px;display:block}
+.cardTitle>span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cardDomain{font-size:13px;color:var(--muted);margin-top:5px;display:flex;align-items:center;gap:5px;overflow:hidden;white-space:nowrap}
 .cardDomain svg{width:16px;height:16px;display:block;flex:none}
 .cardDomain span{overflow:hidden;text-overflow:ellipsis}
-.cardMeta{font-size:12px;color:var(--muted);margin-top:4px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cardMeta{font-size:12px;color:var(--muted);margin-top:6px;padding-top:0;display:flex;gap:8px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap;align-items:center}
 .watchMeta{display:inline-flex;align-items:center;gap:3px}
 .watchMeta svg{width:15px;height:15px;display:block}
 .tagPill{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--accentSoft)}
 .tagPill i{width:7px;height:7px;border-radius:50%;display:block}
-.cardSourceRow{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);margin-top:5px}
+.cardSourceRow{display:flex;align-items:center;gap:5px;font-size:13px;color:var(--muted);margin-top:5px;overflow:hidden;white-space:nowrap}
 .cardSourceRow svg{width:16px;height:16px;display:block;flex:none}
-.cardNote{font-size:13px;color:var(--muted);margin-top:5px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.cardActions{display:flex;gap:2px;justify-content:flex-end;align-items:center;margin-top:10px;padding:2px 0 4px;border-top:1px solid var(--border)}
-.cardActions button{width:42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted);background:transparent;transition:color .2s,transform .15s}
+.cardNote{font-size:13px;color:var(--muted);margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cardActions{display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:8px;padding:3px 0 1px;border-top:1px solid var(--border)}
+.cardActions button{width:34px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--muted);background:transparent;transition:color .2s,transform .15s}
 .cardActions button:active{background:transparent;transform:scale(.92)}
 .cardActions button svg{width:21px;height:21px;display:block}
 .cardActions button.seenBtn svg{transition:transform .2s ease,opacity .2s ease}
@@ -164,7 +173,9 @@ nav .tab.on{color:var(--accent);font-weight:700}
 .btnSave{background:var(--accent);color:#fff}
 .tagPick{display:flex;gap:8px;flex-wrap:wrap}
 .confirmBox{background:var(--bg);width:calc(100% - 40px);max-width:420px;border-radius:22px;padding:22px;margin:auto;animation:slideUp .22s ease}
-.overlay.center{align-items:center}
+.overlay.center{align-items:flex-start}
+.overlay.center .confirmBox{margin-top:58vh;text-align:center}
+.overlay.center .confirmBox h3{margin:0 0 16px}
 .confirmBox h3{margin:0 0 8px;font-size:17px}
 .srcOpt{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;padding:16px;border-radius:999px;background:var(--surface);border:1px solid var(--border);font-weight:700;font-size:16px;margin-bottom:10px;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .srcCancelBtn{border-radius:999px;text-align:center}
@@ -191,7 +202,7 @@ nav .tab.on{color:var(--accent);font-weight:700}
 .viewBar{display:flex;align-items:center;justify-content:center;gap:18px;padding:14px 20px calc(20px + env(safe-area-inset-bottom))}
 .viewBar .ret{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.16);color:#fff;display:flex;align-items:center;justify-content:center}
 .viewBar .ret svg{width:26px;height:26px}
-.viewBar a,.viewBar button.txt{color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:10px 14px;border-radius:999px;background:rgba(255,255,255,.14)}
+.viewBar button.txt{color:#fff;font-size:14px;font-weight:600;text-decoration:none;padding:10px 14px;border-radius:999px;background:rgba(255,255,255,.14)}
 #toast{position:fixed;left:50%;bottom:calc(104px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(10px);background:rgba(30,22,18,.92);color:#fff;padding:10px 18px;border-radius:999px;font-size:14px;z-index:90;opacity:0;pointer-events:none;transition:all .22s;max-width:88vw;text-align:center}
 #toast.show{opacity:1;transform:translateX(-50%)}
 #busy{position:fixed;inset:0;z-index:80;background:rgba(20,12,8,.45);display:none;align-items:center;justify-content:center;color:#fff;font-weight:700}
@@ -202,8 +213,8 @@ nav .tab.on{color:var(--accent);font-weight:700}
 </head>
 <body>
 <header>
-<img id="appIcon" alt="">
-<h1 id="appTitle">書籤日曆</h1>
+<img id="appIcon" alt="" src="icon-192.png">
+<div><div class="appEn">BOOKMARK CALENDAR</div><h1 id="appTitle">書籤日曆</h1><div class="appSlogan">把想看的，先好好收著</div></div>
 <div class="spacer"></div>
 </header>
 <main id="view"></main>
@@ -231,8 +242,8 @@ nav .tab.on{color:var(--accent);font-weight:700}
 <input type="file" id="importInput" class="hiddenInput" accept="application/json,.json">
 <script>
 "use strict";
-const ICON96="data:image/png;base64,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";
-document.getElementById("appIcon").src=ICON96;
+
+
 const RETURN_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h9a7 7 0 0 1 0 14h-3"/></svg>';
 const PLUS_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
 const CAM_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="14" r="3.5"/></svg>';
@@ -272,9 +283,10 @@ return '<div class="cardDomain">'+pf.icon+"<span>"+esc(pf.name)+"</span></div>"}
    so a card always shows an image, never a blank/tag-char color block. */
 const placeholderCache={};
 function placeholderThumb(url){
-const pf=url?platformOf(url):null;const name=pf?pf.name:"Link";
-if(placeholderCache[name])return placeholderCache[name];
+let name="Link";
 try{
+const pf=url?platformOf(url):null;name=pf?pf.name:"Link";
+if(placeholderCache[name])return placeholderCache[name];
 const c=document.createElement("canvas");c.width=320;c.height=320;const x=c.getContext("2d");
 const cols={Instagram:["#F9A03F","#D62976"],Threads:["#2B2B2B","#000000"],YouTube:["#FF4E45","#C81E1E"],TikTok:["#25F4EE","#FE2C55"],Facebook:["#3B82F6","#1877F2"],X:["#2B2B2B","#000000"]};
 const pair=cols[name]||["#C96F4A","#A6532F"];
@@ -290,22 +302,24 @@ else{x.beginPath();x.arc(132,148,42,Math.PI*0.75,Math.PI*1.75);x.stroke();x.begi
 x.font="700 34px -apple-system,Helvetica,Arial,sans-serif";x.textAlign="center";x.textBaseline="middle";
 x.fillText(name.length>16?name.slice(0,16):name,160,252);
 const u=c.toDataURL("image/png");placeholderCache[name]=u;return u;
-}catch(e){return ""}}
+}catch(e){return "data:image/svg+xml,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><rect width="320" height="320" fill="#C96F4A"/><text x="160" y="170" font-size="34" font-family="sans-serif" font-weight="700" fill="#fff" text-anchor="middle">'+name+'</text></svg>')}}
 const CHEV_L_SVG=svgIcon('<path d="M14.5 5 8 12l6.5 7"/>',2);
 const CHEV_R_SVG=svgIcon('<path d="M9.5 5 16 12l-6.5 7"/>',2);
-const DEFAULT_TAGS=[{id:"study",color:"#5B84A8"},{id:"work",color:"#C96F4A"},{id:"life",color:"#7A9271"},{id:"fun",color:"#D17A8C"},{id:"other",color:"#8A6BB8"}];
+const DEFAULT_TAGS=[{id:"life",color:"#7A9271"},{id:"study",color:"#5B84A8"},{id:"work",color:"#C96F4A"},{id:"fun",color:"#C65D8F"},{id:"food",color:"#D98E4A"},{id:"travel",color:"#4FA3A5"}];
 const CUSTOM_COLORS=["#E9B44C","#4FA3A5","#B56576","#6D8EA0","#9C6644","#588157"];
 const I18N={
-"zh-Hant":{app:"書籤日曆",calendar:"月曆",all:"全部",tags:"標籤",mine:"我的",savedDay:"儲存日",watchDay:"想看日",today:"今天",searchPh:"搜尋標題、備註、連結…",empty:"還沒有資料，點下方 + 新增，或點兩下 + 從照片圖庫、拍照或檔案加入。",emptyDay:"這天還沒有資料",noResults:"找不到符合的資料",add:"新增",edit:"編輯",url:"連結",urlOpt:"連結（選填）",title:"標題",titlePh:"留空會自動抓取",note:"備註",tag:"標籤",customTag:"自訂標籤",customPh:"輸入新標籤名稱",savedDate:"儲存日",watchDate:"想看日（選填）",save:"儲存",cancel:"取消",del:"刪除",delConfirm:"刪除這筆？",copy:"複製",copied:"已複製連結",open:"開啟",seen:"已看",markSeen:"標記已看",fav:"收藏",statsAll:"全部資料",statsUnseen:"還沒看",statsFav:"收藏",statsMonth:"這個月存的",settings:"設定",palette:"配色",appearance:"外觀",light:"淺色",dark:"深色",follow:"跟隨系統",language:"語言",haptics:"點選微震動",export:"匯出 JSON 備份",import:"匯入 JSON 備份",swipePhoto:"點兩下相簿",fabAria:"新增：點按手動新增，點兩下開啟 iPhone 照片圖庫、拍照或檔案選項",camHint:"把要辨識的文字放進框裡，點快門拍照；按住快門向下滑返回。",recognizing:"辨識中…",ocrFail:"辨識沒有成功，仍可手動確認後儲存。",camFail:"無法開啟相機。請確認已允許相機權限（設定 → Safari → 相機），或改用相簿／檔案加入。",retry:"再試一次",urlRequired:"請輸入連結",saved:"已儲存",deleted:"已刪除",imported:"匯入完成",importFail:"匯入失敗，檔案格式不正確",exported:"已匯出備份",tooBig:"檔案超過 8MB，無法加入",unsupported:"不支援這個檔案格式",sourceCamera:"拍照",sourceAlbum:"相簿",sourceFile:"檔案",count:"筆",pal_original:"原始",pal_sage:"鼠尾草",pal_mist:"霧藍",pal_sakura:"櫻粉",pal_grape:"葡萄",tag_study:"學習",tag_work:"工作",tag_life:"生活",tag_fun:"娛樂",tag_other:"其他",week:["日","一","二","三","四","五","六"],ym:(y,m)=>y+" 年 "+m+" 月",dateFmt:d=>d.replace(/-/g,"/")},
-"ja":{app:"ブックマークカレンダー",calendar:"カレンダー",all:"すべて",tags:"タグ",mine:"マイ",savedDay:"保存日",watchDay:"見たい日",today:"今日",searchPh:"タイトル・メモ・リンクを検索…",empty:"まだデータがありません。下の + で追加、または + をダブルタップして写真・カメラ・ファイルから追加。",emptyDay:"この日にはまだありません",noResults:"見つかりませんでした",add:"追加",edit:"編集",url:"リンク",urlOpt:"リンク（任意）",title:"タイトル",titlePh:"空欄なら自動取得",note:"メモ",tag:"タグ",customTag:"カスタムタグ",customPh:"新しいタグ名",savedDate:"保存日",watchDate:"見たい日（任意）",save:"保存",cancel:"キャンセル",del:"削除",delConfirm:"この項目を削除しますか？",copy:"コピー",copied:"リンクをコピーしました",open:"開く",seen:"視聴済み",markSeen:"視聴済みにする",fav:"お気に入り",statsAll:"すべてのデータ",statsUnseen:"未視聴",statsFav:"お気に入り",statsMonth:"今月保存",settings:"設定",palette:"カラー",appearance:"外観",light:"ライト",dark:"ダーク",follow:"システムに従う",language:"言語",haptics:"タップ振動",export:"JSON バックアップを書き出す",import:"JSON バックアップを読み込む",swipePhoto:"ダブルタップで写真",fabAria:"追加：タップで手動追加、ダブルタップで写真・カメラ・ファイルを選択",camHint:"読み取りたい文字を枠に入れてシャッターをタップ。下にスワイプで戻ります。",recognizing:"認識中…",ocrFail:"認識できませんでした。手動で確認して保存できます。",camFail:"カメラを開けません。カメラ権限を確認するか、写真／ファイルから追加してください。",retry:"再試行",urlRequired:"リンクを入力してください",saved:"保存しました",deleted:"削除しました",imported:"読み込み完了",importFail:"読み込み失敗：形式が正しくありません",exported:"バックアップを書き出しました",tooBig:"8MB を超えるファイルは追加できません",unsupported:"対応していない形式です",sourceCamera:"撮影",sourceAlbum:"写真",sourceFile:"ファイル",count:"件",pal_original:"オリジナル",pal_sage:"セージ",pal_mist:"ミストブルー",pal_sakura:"桜ピンク",pal_grape:"グレープ",tag_study:"勉強",tag_work:"仕事",tag_life:"暮らし",tag_fun:"エンタメ",tag_other:"その他",week:["日","月","火","水","木","金","土"],ym:(y,m)=>y+"年"+m+"月",dateFmt:d=>d.replace(/-/g,"/")},
-"ko":{app:"북마크 캘린더",calendar:"캘린더",all:"전체",tags:"태그",mine:"내 정보",savedDay:"저장일",watchDay:"보고 싶은 날",today:"오늘",searchPh:"제목, 메모, 링크 검색…",empty:"아직 데이터가 없습니다. 아래 + 로 추가하거나 두 번 탭해 사진·카메라·파일에서 추가하세요.",emptyDay:"이 날에는 아직 없습니다",noResults:"결과가 없습니다",add:"추가",edit:"편집",url:"링크",urlOpt:"링크 (선택)",title:"제목",titlePh:"비워두면 자동으로 가져옵니다",note:"메모",tag:"태그",customTag:"사용자 태그",customPh:"새 태그 이름",savedDate:"저장일",watchDate:"보고 싶은 날 (선택)",save:"저장",cancel:"취소",del:"삭제",delConfirm:"이 항목을 삭제할까요?",copy:"복사",copied:"링크를 복사했습니다",open:"열기",seen:"봤음",markSeen:"봤음으로 표시",fav:"즐겨찾기",statsAll:"전체 데이터",statsUnseen:"아직 안 봄",statsFav:"즐겨찾기",statsMonth:"이번 달 저장",settings:"설정",palette:"색상",appearance:"모양",light:"라이트",dark:"다크",follow:"시스템 설정 따르기",language:"언어",haptics:"탭 진동",export:"JSON 백업 내보내기",import:"JSON 백업 가져오기",swipePhoto:"두 번 눌러 사진",fabAria:"추가: 탭하면 직접 추가, 두 번 탭하면 사진·카메라·파일 선택",camHint:"인식할 글자를 틀 안에 넣고 셔터를 누르세요. 셔터를 아래로 밀면 돌아갑니다.",recognizing:"인식 중…",ocrFail:"인식에 실패했습니다. 직접 확인 후 저장할 수 있습니다.",camFail:"카메라를 열 수 없습니다. 카메라 권한을 확인하거나 사진/파일로 추가하세요.",retry:"다시 시도",urlRequired:"링크를 입력하세요",saved:"저장했습니다",deleted:"삭제했습니다",imported:"가져오기 완료",importFail:"가져오기 실패: 형식이 올바르지 않습니다",exported:"백업을 내보냈습니다",tooBig:"8MB를 넘는 파일은 추가할 수 없습니다",unsupported:"지원하지 않는 형식입니다",sourceCamera:"촬영",sourceAlbum:"사진",sourceFile:"파일",count:"개",pal_original:"오리지널",pal_sage:"세이지",pal_mist:"미스트 블루",pal_sakura:"벚꽃 핑크",pal_grape:"포도",tag_study:"공부",tag_work:"업무",tag_life:"생활",tag_fun:"엔터테인먼트",tag_other:"기타",week:["일","월","화","수","목","금","토"],ym:(y,m)=>y+"년 "+m+"월",dateFmt:d=>d.replace(/-/g,"/")},
-"en-US":{app:"Bookmark Calendar",calendar:"Calendar",all:"All",tags:"Tags",mine:"Mine",savedDay:"Saved",watchDay:"Watch",today:"Today",searchPh:"Search title, note, link…",empty:"Nothing yet. Tap + below to add, or double-tap + to add from photos, camera or files.",emptyDay:"Nothing on this day yet",noResults:"No matching items",add:"Add",edit:"Edit",url:"Link",urlOpt:"Link (optional)",title:"Title",titlePh:"Leave empty to fetch automatically",note:"Note",tag:"Tag",customTag:"Custom tag",customPh:"New tag name",savedDate:"Saved date",watchDate:"Watch date (optional)",save:"Save",cancel:"Cancel",del:"Delete",delConfirm:"Delete this item?",copy:"Copy",copied:"Link copied",open:"Open",seen:"Seen",markSeen:"Mark seen",fav:"Favorite",statsAll:"All items",statsUnseen:"Not seen yet",statsFav:"Favorites",statsMonth:"Saved this month",settings:"Settings",palette:"Color palette",appearance:"Appearance",light:"Light",dark:"Dark",follow:"Follow system",language:"Language",haptics:"Tap haptics",export:"Export JSON backup",import:"Import JSON backup",swipePhoto:"Double-tap for photos",fabAria:"Add: tap to add manually, double-tap to choose photos, camera or files",camHint:"Put the text inside the frame and tap the shutter. Swipe the shutter down to go back.",recognizing:"Recognizing…",ocrFail:"Recognition failed. You can still confirm manually and save.",camFail:"Could not open the camera. Check camera permission, or add from Photos/Files instead.",retry:"Try again",urlRequired:"Please enter a link",saved:"Saved",deleted:"Deleted",imported:"Import complete",importFail:"Import failed: invalid file",exported:"Backup exported",tooBig:"Files over 8MB cannot be added",unsupported:"Unsupported file type",sourceCamera:"Photo",sourceAlbum:"Photos",sourceFile:"File",count:"items",pal_original:"Original",pal_sage:"Sage",pal_mist:"Mist Blue",pal_sakura:"Sakura",pal_grape:"Grape",tag_study:"Study",tag_work:"Work",tag_life:"Life",tag_fun:"Fun",tag_other:"Other",week:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],ym:(y,m)=>["January","February","March","April","May","June","July","August","September","October","November","December"][m-1]+" "+y,dateFmt:d=>d},
-"en-GB":{app:"Bookmark Calendar",calendar:"Calendar",all:"All",tags:"Tags",mine:"Mine",savedDay:"Saved",watchDay:"Watch",today:"Today",searchPh:"Search title, note, link…",empty:"Nothing yet. Tap + below to add, or double-tap + to add from photos, camera or files.",emptyDay:"Nothing on this day yet",noResults:"No matching items",add:"Add",edit:"Edit",url:"Link",urlOpt:"Link (optional)",title:"Title",titlePh:"Leave empty to fetch automatically",note:"Note",tag:"Tag",customTag:"Custom tag",customPh:"New tag name",savedDate:"Saved date",watchDate:"Watch date (optional)",save:"Save",cancel:"Cancel",del:"Delete",delConfirm:"Delete this item?",copy:"Copy",copied:"Link copied",open:"Open",seen:"Seen",markSeen:"Mark seen",fav:"Favourite",statsAll:"All items",statsUnseen:"Not seen yet",statsFav:"Favourites",statsMonth:"Saved this month",settings:"Settings",palette:"Colour palette",appearance:"Appearance",light:"Light",dark:"Dark",follow:"Follow system",language:"Language",haptics:"Tap haptics",export:"Export JSON backup",import:"Import JSON backup",swipePhoto:"Double-tap for photos",fabAria:"Add: tap to add manually, double-tap to choose photos, camera or files",camHint:"Put the text inside the frame and tap the shutter. Swipe the shutter down to go back.",recognizing:"Recognising…",ocrFail:"Recognition failed. You can still confirm manually and save.",camFail:"Could not open the camera. Check camera permission, or add from Photos/Files instead.",retry:"Try again",urlRequired:"Please enter a link",saved:"Saved",deleted:"Deleted",imported:"Import complete",importFail:"Import failed: invalid file",exported:"Backup exported",tooBig:"Files over 8MB cannot be added",unsupported:"Unsupported file type",sourceCamera:"Photo",sourceAlbum:"Photos",sourceFile:"File",count:"items",pal_original:"Original",pal_sage:"Sage",pal_mist:"Mist Blue",pal_sakura:"Sakura",pal_grape:"Grape",tag_study:"Study",tag_work:"Work",tag_life:"Life",tag_fun:"Fun",tag_other:"Other",week:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],ym:(y,m)=>["January","February","March","April","May","June","July","August","September","October","November","December"][m-1]+" "+y,dateFmt:d=>d}
+"zh-Hant":{app:"書籤日曆",calendar:"月曆",all:"全部",tags:"標籤",mine:"我的",savedDay:"儲存日",watchDay:"提醒日",today:"今天",searchPh:"搜尋標題、備註、連結…",empty:"還沒有資料，點下方 + 新增，或點兩下 + 從照片圖庫、拍照或檔案加入。",emptyDay:"這天還沒有資料",noResults:"找不到符合的資料",add:"新增",edit:"編輯",url:"連結",urlOpt:"連結（選填）",title:"標題",titlePh:"留空會自動抓取",note:"備註",tag:"標籤",customTag:"自訂標籤",customPh:"輸入新標籤名稱",savedDate:"儲存日",watchDate:"提醒（選填）",clearWatch:"清除提醒",statsRemind:"提醒",remindEmpty:"還沒有設定提醒的資料。",save:"儲存",cancel:"取消",del:"刪除",delConfirm:"刪除這筆資料？",copy:"複製",copied:"已複製連結",open:"開啟",seen:"已看",markSeen:"標記已看",fav:"收藏",statsAll:"全部資料",statsFav:"收藏",statsMonth:"這個月",settings:"設定",palette:"配色",appearance:"外觀",light:"淺色",dark:"深色",follow:"跟隨系統",language:"語言",haptics:"觸覺回饋",export:"匯出備份",import:"匯入備份",swipePhoto:"點兩下相簿",fabAria:"新增：點按手動新增，點兩下開啟 iPhone 照片圖庫、拍照或檔案選項",camHint:"下滑返回",recognizing:"辨識中…",ocrFail:"辨識沒有成功，仍可手動確認後儲存。",camFail:"無法開啟相機。請確認已允許相機權限（設定 → Safari → 相機），或改用相簿／檔案加入。",retry:"再試一次",urlRequired:"請輸入連結",saved:"已儲存",deleted:"已刪除",imported:"匯入完成",importFail:"匯入失敗，檔案格式不正確",exported:"已匯出備份",tooBig:"檔案超過 8MB，無法加入",unsupported:"不支援這個檔案格式",sourceCamera:"拍照",sourceAlbum:"相簿",sourceFile:"檔案",count:"筆",pal_original:"原始",pal_sage:"鼠尾草",pal_mist:"霧藍",pal_sakura:"櫻粉",pal_grape:"葡萄",tag_study:"學習",tag_work:"工作",tag_life:"生活",tag_fun:"娛樂",tag_food:"美食",tag_travel:"旅遊",tag_other:"其他",week:["日","一","二","三","四","五","六"],ym:(y,m)=>y+" 年 "+m+" 月",dateFmt:d=>d.replace(/-/g,"/")},
+"ja":{app:"ブックマークカレンダー",calendar:"カレンダー",all:"すべて",tags:"タグ",mine:"マイ",savedDay:"保存日",watchDay:"リマインダー日",today:"今日",searchPh:"タイトル・メモ・リンクを検索…",empty:"まだデータがありません。下の + で追加、または + をダブルタップして写真・カメラ・ファイルから追加。",emptyDay:"この日にはまだありません",noResults:"見つかりませんでした",add:"追加",edit:"編集",url:"リンク",urlOpt:"リンク（任意）",title:"タイトル",titlePh:"空欄なら自動取得",note:"メモ",tag:"タグ",customTag:"カスタムタグ",customPh:"新しいタグ名",savedDate:"保存日",watchDate:"リマインダー（任意）",save:"保存",cancel:"キャンセル",del:"削除",delConfirm:"この項目を削除しますか？",copy:"コピー",copied:"リンクをコピーしました",open:"開く",seen:"視聴済み",markSeen:"視聴済みにする",fav:"お気に入り",statsAll:"すべてのデータ",statsUnseen:"未視聴",statsFav:"お気に入り",statsMonth:"今月",settings:"設定",palette:"カラー",appearance:"外観",light:"ライト",dark:"ダーク",follow:"システムに従う",language:"言語",haptics:"タップ振動",export:"バックアップを書き出す",import:"バックアップを読み込む",clearWatch:"リマインダーを消去",statsRemind:"リマインダー",remindEmpty:"リマインダーはまだありません。",swipePhoto:"ダブルタップで写真",fabAria:"追加：タップで手動追加、ダブルタップで写真・カメラ・ファイルを選択",camHint:"下にスワイプで戻る",recognizing:"認識中…",ocrFail:"認識できませんでした。手動で確認して保存できます。",camFail:"カメラを開けません。カメラ権限を確認するか、写真／ファイルから追加してください。",retry:"再試行",urlRequired:"リンクを入力してください",saved:"保存しました",deleted:"削除しました",imported:"読み込み完了",importFail:"読み込み失敗：形式が正しくありません",exported:"バックアップを書き出しました",tooBig:"8MB を超えるファイルは追加できません",unsupported:"対応していない形式です",sourceCamera:"撮影",sourceAlbum:"写真",sourceFile:"ファイル",count:"件",pal_original:"オリジナル",pal_sage:"セージ",pal_mist:"ミストブルー",pal_sakura:"桜ピンク",pal_grape:"グレープ",tag_study:"勉強",tag_work:"仕事",tag_life:"暮らし",tag_fun:"エンタメ",tag_food:"グルメ",tag_travel:"旅行",tag_other:"その他",week:["日","月","火","水","木","金","土"],ym:(y,m)=>y+"年"+m+"月",dateFmt:d=>d.replace(/-/g,"/")},
+"ko":{app:"북마크 캘린더",calendar:"캘린더",all:"전체",tags:"태그",mine:"내 정보",savedDay:"저장일",watchDay:"알림일",today:"오늘",searchPh:"제목, 메모, 링크 검색…",empty:"아직 데이터가 없습니다. 아래 + 로 추가하거나 두 번 탭해 사진·카메라·파일에서 추가하세요.",emptyDay:"이 날에는 아직 없습니다",noResults:"결과가 없습니다",add:"추가",edit:"편집",url:"링크",urlOpt:"링크 (선택)",title:"제목",titlePh:"비워두면 자동으로 가져옵니다",note:"메모",tag:"태그",customTag:"사용자 태그",customPh:"새 태그 이름",savedDate:"저장일",watchDate:"알림 (선택)",save:"저장",cancel:"취소",del:"삭제",delConfirm:"이 항목을 삭제할까요?",copy:"복사",copied:"링크를 복사했습니다",open:"열기",seen:"봤음",markSeen:"봤음으로 표시",fav:"즐겨찾기",statsAll:"전체 데이터",statsUnseen:"아직 안 봄",statsFav:"즐겨찾기",statsMonth:"이번 달",settings:"설정",palette:"색상",appearance:"모양",light:"라이트",dark:"다크",follow:"시스템 설정 따르기",language:"언어",haptics:"탭 진동",export:"백업 내보내기",import:"백업 가져오기",clearWatch:"알림 지우기",statsRemind:"알림",remindEmpty:"설정된 알림이 없습니다.",swipePhoto:"두 번 눌러 사진",fabAria:"추가: 탭하면 직접 추가, 두 번 탭하면 사진·카메라·파일 선택",camHint:"아래로 밀어 돌아가기",recognizing:"인식 중…",ocrFail:"인식에 실패했습니다. 직접 확인 후 저장할 수 있습니다.",camFail:"카메라를 열 수 없습니다. 카메라 권한을 확인하거나 사진/파일로 추가하세요.",retry:"다시 시도",urlRequired:"링크를 입력하세요",saved:"저장했습니다",deleted:"삭제했습니다",imported:"가져오기 완료",importFail:"가져오기 실패: 형식이 올바르지 않습니다",exported:"백업을 내보냈습니다",tooBig:"8MB를 넘는 파일은 추가할 수 없습니다",unsupported:"지원하지 않는 형식입니다",sourceCamera:"촬영",sourceAlbum:"사진",sourceFile:"파일",count:"개",pal_original:"오리지널",pal_sage:"세이지",pal_mist:"미스트 블루",pal_sakura:"벚꽃 핑크",pal_grape:"포도",tag_study:"공부",tag_work:"업무",tag_life:"생활",tag_fun:"엔터테인먼트",tag_food:"맛집",tag_travel:"여행",tag_other:"기타",week:["일","월","화","수","목","금","토"],ym:(y,m)=>y+"년 "+m+"월",dateFmt:d=>d.replace(/-/g,"/")},
+"en-US":{app:"Bookmark Calendar",calendar:"Calendar",all:"All",tags:"Tags",mine:"Mine",savedDay:"Saved",watchDay:"Reminder",today:"Today",searchPh:"Search title, note, link…",empty:"Nothing yet. Tap + below to add, or double-tap + to add from photos, camera or files.",emptyDay:"Nothing on this day yet",noResults:"No matching items",add:"Add",edit:"Edit",url:"Link",urlOpt:"Link (optional)",title:"Title",titlePh:"Leave empty to fetch automatically",note:"Note",tag:"Tag",customTag:"Custom tag",customPh:"New tag name",savedDate:"Saved date",watchDate:"Reminder (optional)",save:"Save",cancel:"Cancel",del:"Delete",delConfirm:"Delete this item?",copy:"Copy",copied:"Link copied",open:"Open",seen:"Seen",markSeen:"Mark seen",fav:"Favorite",statsAll:"All items",statsUnseen:"Not seen yet",statsFav:"Favorites",statsMonth:"This month",settings:"Settings",palette:"Color palette",appearance:"Appearance",light:"Light",dark:"Dark",follow:"Follow system",language:"Language",haptics:"Tap haptics",export:"Export backup",import:"Import backup",clearWatch:"Clear reminder",statsRemind:"Reminders",remindEmpty:"No reminders set yet.",swipePhoto:"Double-tap for photos",fabAria:"Add: tap to add manually, double-tap to choose photos, camera or files",camHint:"Swipe down to go back",recognizing:"Recognizing…",ocrFail:"Recognition failed. You can still confirm manually and save.",camFail:"Could not open the camera. Check camera permission, or add from Photos/Files instead.",retry:"Try again",urlRequired:"Please enter a link",saved:"Saved",deleted:"Deleted",imported:"Import complete",importFail:"Import failed: invalid file",exported:"Backup exported",tooBig:"Files over 8MB cannot be added",unsupported:"Unsupported file type",sourceCamera:"Photo",sourceAlbum:"Photos",sourceFile:"File",count:"items",pal_original:"Original",pal_sage:"Sage",pal_mist:"Mist Blue",pal_sakura:"Sakura",pal_grape:"Grape",tag_study:"Study",tag_work:"Work",tag_life:"Life",tag_fun:"Fun",tag_food:"Food",tag_travel:"Travel",tag_other:"Other",week:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],ym:(y,m)=>["January","February","March","April","May","June","July","August","September","October","November","December"][m-1]+" "+y,dateFmt:d=>d},
+"en-GB":{app:"Bookmark Calendar",calendar:"Calendar",all:"All",tags:"Tags",mine:"Mine",savedDay:"Saved",watchDay:"Reminder",today:"Today",searchPh:"Search title, note, link…",empty:"Nothing yet. Tap + below to add, or double-tap + to add from photos, camera or files.",emptyDay:"Nothing on this day yet",noResults:"No matching items",add:"Add",edit:"Edit",url:"Link",urlOpt:"Link (optional)",title:"Title",titlePh:"Leave empty to fetch automatically",note:"Note",tag:"Tag",customTag:"Custom tag",customPh:"New tag name",savedDate:"Saved date",watchDate:"Reminder (optional)",save:"Save",cancel:"Cancel",del:"Delete",delConfirm:"Delete this item?",copy:"Copy",copied:"Link copied",open:"Open",seen:"Seen",markSeen:"Mark seen",fav:"Favourite",statsAll:"All items",statsUnseen:"Not seen yet",statsFav:"Favourites",statsMonth:"This month",settings:"Settings",palette:"Colour palette",appearance:"Appearance",light:"Light",dark:"Dark",follow:"Follow system",language:"Language",haptics:"Tap haptics",export:"Export backup",import:"Import backup",clearWatch:"Clear reminder",statsRemind:"Reminders",remindEmpty:"No reminders set yet.",swipePhoto:"Double-tap for photos",fabAria:"Add: tap to add manually, double-tap to choose photos, camera or files",camHint:"Swipe down to go back",recognizing:"Recognising…",ocrFail:"Recognition failed. You can still confirm manually and save.",camFail:"Could not open the camera. Check camera permission, or add from Photos/Files instead.",retry:"Try again",urlRequired:"Please enter a link",saved:"Saved",deleted:"Deleted",imported:"Import complete",importFail:"Import failed: invalid file",exported:"Backup exported",tooBig:"Files over 8MB cannot be added",unsupported:"Unsupported file type",sourceCamera:"Photo",sourceAlbum:"Photos",sourceFile:"File",count:"items",pal_original:"Original",pal_sage:"Sage",pal_mist:"Mist Blue",pal_sakura:"Sakura",pal_grape:"Grape",tag_study:"Study",tag_work:"Work",tag_life:"Life",tag_fun:"Fun",tag_food:"Food",tag_travel:"Travel",tag_other:"Other",week:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"],ym:(y,m)=>["January","February","March","April","May","June","July","August","September","October","November","December"][m-1]+" "+y,dateFmt:d=>d}
 };
 const PALETTES=[{id:"original",sw:"linear-gradient(135deg,#FBF6EE 50%,#C96F4A 50%)"},{id:"sage",sw:"linear-gradient(135deg,#F4F6F0 50%,#7A9271 50%)"},{id:"mist",sw:"linear-gradient(135deg,#F0F4F8 50%,#5B84A8 50%)"},{id:"sakura",sw:"linear-gradient(135deg,#FBF2F3 50%,#D17A8C 50%)"},{id:"grape",sw:"linear-gradient(135deg,#F5F1FA 50%,#8A6BB8 50%)"}];
 const LANGS=[["zh-Hant","正體中文"],["ja","日本語"],["ko","한국어"],["en-US","English (US)"],["en-GB","English (UK)"]];
 function loadJSON(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
-let records=loadJSON("lc_records",[]);
+let records=loadJSON("lc_records",[]);if(!Array.isArray(records))records=[];records=records.filter(r=>r&&typeof r==="object");
+/* v76 migration: 收藏標籤 -> 星星+生活；其他 -> 生活 */
+(function(){let ch=false;for(const r of records){if(r.tag==="收藏"||r.tag==="fav"||r.tag==="favorite"){r.fav=true;r.tag="life";ch=true}else if(r.tag==="other"){r.tag="life";ch=true}}if(ch)try{localStorage.setItem("lc_records",JSON.stringify(records))}catch(e){}})();
 let settings=Object.assign({palette:"original",appearance:"follow",lang:"zh-Hant",haptics:true},loadJSON("lc_settings",{}));
 let state={tab:"calendar",calMode:"saved",calCursor:null,selDate:null,search:"",tagFilter:null,mineSub:null};
 function t(k){const d=I18N[settings.lang]||I18N["zh-Hant"];return d[k]!==undefined?d[k]:(I18N["zh-Hant"][k]||k)}
@@ -325,7 +339,7 @@ function taipeiToday(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asi
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function tagColor(tag){const d=DEFAULT_TAGS.find(x=>x.id===tag);if(d)return d.color;let h=0;for(const c of String(tag))h=(h*31+c.charCodeAt(0))>>>0;return CUSTOM_COLORS[h%CUSTOM_COLORS.length]}
 function tagName(tag){return DEFAULT_TAGS.some(x=>x.id===tag)?t("tag_"+tag):tag}
-function allTags(){const s=new Set(DEFAULT_TAGS.map(x=>x.id));records.forEach(r=>s.add(r.tag));return[...s]}
+function allTags(){const s=new Set(DEFAULT_TAGS.map(x=>x.id));records.forEach(r=>{if(r.tag)s.add(r.tag)});return[...s]}
 let toastTimer=null;
 function toast(msg){const el=document.getElementById("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),2200)}
 function busy(on,msg){const el=document.getElementById("busy");if(on&&msg===t("recognizing"))el.innerHTML=recognizingHTML();else el.textContent=msg||"";el.classList.toggle("open",!!on)}
@@ -361,7 +375,7 @@ if(h.includes("instagram"))return "Instagram";if(h.includes("threads"))return "T
 if(h.includes("youtube")||h==="youtu.be")return "YouTube";if(h.includes("facebook")||h==="fb.watch")return "Facebook";
 if(h==="x.com"||h.includes("twitter"))return "X";if(h.includes("tiktok"))return "TikTok";
 const base=h.split(".")[0];return base?base.charAt(0).toUpperCase()+base.slice(1):h}
-function isUrlTitle(r){return !r.title||r.title===r.url||r.title===domainOf(r.url)||r.title===siteName(r.url)}
+function isUrlTitle(r){return !r.title||r.title===r.url||r.title===domainOf(r.url)||r.title===siteName(r.url)||(typeof isGenericTitle==="function"&&isGenericTitle(r.title,r.url))}
 const OCR_COMMON_WORDS=new Set(("the of and a an in is it you that he was for on are as with his they i at be this have from or one had by word but not what all were we when your can said there use each which she do how their if will up other about out many then them these so some her would make like him into time has look two more write go see number no way could people my than first water been call who oil its now find long down day did get come made may part over new sound take only little work know place year live me back give most very after thing our just name good sentence man think say great where help through much before line right too mean old any same tell boy follow came want show also around form three small set put end does another well large must big even such because turn here why ask went men read need land different home us move try kind hand picture again change off play spell air away animal house point page letter mother answer found study still learn should world high every near add food between own below country plant last school father keep tree never start city earth eye light thought head under story saw left few while along might close something seem next hard open example begin life always those both paper together got group often run sale off new year day time love happy birthday photo video instagram threads youtube facebook tiktok follow like share comment post story reel music song dance food travel taiwan taipei japan korea").split(" "));
 function isGoodOcrLine(line){
 const t=String(line||"").trim();if(t.length<4)return false;
@@ -390,6 +404,7 @@ if(r&&r.createdAt){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Ta
 return dateTitle(taipeiToday())}
 function isNoTextRecord(r){
 if(!r||!isAttachmentSource(r.source))return false;
+if(r.url&&typeof isSocialUrl==="function"&&isSocialUrl(r.url))return false;
 const title=String(r.title||"").trim();
 if(!title||isOldPhotoTitle(title)||isDateTitle(title))return true;
 const imageFile=r.source==="file"&&String(r.attType||"").startsWith("image/");
@@ -406,11 +421,26 @@ if(r.titleAuto!==true){r.titleAuto=true;changed=true}}
 return changed}
 function displayTitleHTML(r){
 if(ocrLoading.has(r.id)&&isNoTextRecord(r))return recognizingHTML();
-if(r.url&&metaLoading.has(r.id)&&isUrlTitle(r))return recognizingHTML();
+/* v63: social link title is the creator account, never the date.
+   Creator unknown -> 辨識中 (date is only for album/camera/file
+   records with no text). Retried on every open until found. */
+if(needsAuthorTitle(r))return (metaLoading.has(r.id)||ocrLoading.has(r.id))?recognizingHTML():recognizingStaticHTML();
+if(r.url&&metaLoading.has(r.id)&&(isUrlTitle(r)||r.authorTitlePending))return recognizingHTML();
 if(isNoTextRecord(r))return esc(recordDateTitle(r));
-if(r.url&&isUrlTitle(r))return esc(siteName(r.url));
+if(r.url&&isUrlTitle(r))return esc(recordDateTitle(r));
 return esc(r.title||tagName(r.tag))}
 function recognizingHTML(){return '<span class="recognizing" role="status">'+esc(t("recognizing").replace(/[…\.]+$/,""))+'<span class="dots"><i></i><i></i><i></i></span></span>'}
+/* v69: after the 8s window ends, static 辨識中 (no dots/pulse/spinner);
+   platform placeholder thumb stays. Creator name replaces it if found. */
+function recognizingStaticHTML(){return '<span class="recognizingStatic">'+esc(t("recognizing").replace(/[…\.]+$/,""))+'</span>'}
+function titleIconHTML(r){
+if(r.source==="camera")return '<span class="titleIcon" style="color:var(--accent)">'+CAM_SVG+'</span>';
+if(r.source==="album")return '<span class="titleIcon" style="color:#5B8C5A">'+IMG_SVG+'</span>';
+if(r.source==="file")return '<span class="titleIcon" style="color:#6E93B8">'+FILE_SVG+'</span>';
+const pf=r.url?platformOf(r.url):null;
+if(pf&&["Instagram","Threads","TikTok","Facebook","YouTube","X"].includes(pf.name))return '<span class="titleIcon">'+pf.icon+'</span>';
+return ""}
+function watchLabel(w){return String(w||"").slice(0,16).replace(/-/g,"/")}
 function cardHTML(r){
 const srcLab=r.source&&r.source!=="manual"?'<span>'+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span>":"";
 let noteTxt=(r.source==="album"||r.source==="camera"||(r.source==="file"&&String(r.attType||"").startsWith("image/")))?String(r.note||"").split(/\n+/).filter(isGoodOcrLine).join("\n"):r.note;
@@ -419,20 +449,20 @@ const nt=normTxt(r.title),nn=normTxt(noteTxt);
 if(nt&&nn&&(nn.startsWith(nt)||nt.startsWith(nn)||nn.includes(nt)||nt.includes(nn)))noteTxt="";
 const isAttach=isAttachmentSource(r.source);
 const sourceRow=isAttach?'<div class="cardSourceRow">'+(r.source==="camera"?CAM_SVG:r.source==="file"?FILE_SVG:IMG_SVG)+"<span>"+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span></div>":"";
-const sub=isAttach?sourceRow+(noteTxt?'<div class="cardNote">'+esc(noteTxt)+"</div>":"")+(r.url?platformRowHTML(r.url):""):(noteTxt?'<div class="cardNote">'+esc(noteTxt)+"</div>":"")+(r.url?platformRowHTML(r.url):"");
+const subTxt=noteTxt||domainOf(r.url||"");
+const sub='<div class="cardNote">'+(subTxt?esc(subTxt):"&nbsp;")+"</div>";
 return '<div class="cardWrap" data-wrap="'+esc(r.id)+'"><div class="cardBg"><div class="favSide">'+STAR_SVG+'</div><button class="delSide" data-delbg="'+esc(r.id)+'">'+esc(t("del"))+'</button></div>'
 +'<article class="card" data-card="'+esc(r.id)+'"><div class="cardTop">'
-+'<div class="thumbSlot" data-thumb="'+esc(r.id)+'">'+((((r.url&&metaLoading.has(r.id))||ocrLoading.has(r.id))&&!r.thumbId&&!r.thumbUrl&&!(r.attType&&r.attType.startsWith("image/")&&r.attId))?'<div class="thumbLoading">'+recognizingHTML()+'</div>':'<img class="thumb" alt="" src="'+placeholderThumb(r.url)+'">')+"</div>"
++'<div class="thumbSlot" data-thumb="'+esc(r.id)+'" style="background-image:url(\''+placeholderThumb(r.url)+'\')">'+((((r.url&&metaLoading.has(r.id))||ocrLoading.has(r.id))&&!r.thumbId&&!r.thumbUrl&&!(r.attType&&r.attType.startsWith("image/")&&r.attId))?'<div class="thumbLoading"><span class="thumbSpinner" role="status" aria-label="'+esc(t("recognizing"))+'"></span><span>'+esc(t("recognizing").replace(/[…\.]+$/,""))+'</span></div>':"")+"</div>"
 +(isNoTextRecord(r)
-?'<div class="cardBody"><div class="cardTitle"><i class="dot"></i><span>'+(ocrLoading.has(r.id)?recognizingHTML():esc(recordDateTitle(r)))+"</span></div>"
-+'<div class="cardSourceRow">'+(r.source==="camera"?CAM_SVG:r.source==="file"?FILE_SVG:IMG_SVG)+"<span>"+esc(t("source"+r.source.charAt(0).toUpperCase()+r.source.slice(1)))+"</span></div>"
-+'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+"</div>"
-:'<div class="cardBody"><div class="cardTitle"><i class="dot"></i><span>'+displayTitleHTML(r)+"</span></div>"
+?'<div class="cardBody"><div class="cardTitle">'+titleIconHTML(r)+'<span>'+(ocrLoading.has(r.id)?recognizingHTML():esc(recordDateTitle(r)))+"</span></div>"
 +sub
-+'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(t("dateFmt")(r.watchDate))+"</span>":"")+(isAttach?"":srcLab)+"</div>")
++'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(watchLabel(r.watchDate))+"</span>":"")+"</div>"
+:'<div class="cardBody"><div class="cardTitle">'+titleIconHTML(r)+'<span>'+displayTitleHTML(r)+"</span></div>"
++sub
++'<div class="cardMeta"><span class="tagPill"><i style="background:'+tagColor(r.tag)+'"></i>'+esc(tagName(r.tag))+"</span><span>"+esc(timeOf(r))+"</span>"+(r.watchDate?'<span class="watchMeta">'+EYE_SVG+esc(watchLabel(r.watchDate))+"</span>":"")+"</div>")
 +"</div></div>"
 +'<div class="cardActions">'
-+'<button data-act="seen" data-id="'+esc(r.id)+'" class="seenBtn'+(r.seen?" on":"")+'" aria-pressed="'+(r.seen?"true":"false")+'" aria-label="'+esc(r.seen?t("seen"):t("markSeen"))+'" title="'+esc(r.seen?t("seen"):t("markSeen"))+'">'+(r.seen?CHECK_ON_SVG:CHECK_SVG)+"</button>"
 +'<button data-act="fav" data-id="'+esc(r.id)+'" class="'+(r.fav?"favOn":"")+'" aria-label="'+esc(t("fav"))+'" title="'+esc(t("fav"))+'">'+STAR_SVG+"</button>"
 +(r.url?'<button data-act="copy" data-id="'+esc(r.id)+'" aria-label="'+esc(t("copy"))+'" title="'+esc(t("copy"))+'">'+COPY_SVG+"</button>":"")
 +'<button data-act="edit" data-id="'+esc(r.id)+'" aria-label="'+esc(t("edit"))+'" title="'+esc(t("edit"))+'">'+PENCIL_SVG+"</button>"
@@ -446,14 +476,17 @@ const key=r.thumbId||(r.attType&&r.attType.startsWith("image/")?r.attId:null);
 let src=null;
 if(key)src=await blobURL(key);
 if(!src&&r.thumbUrl)src=r.thumbUrl;
+if(!src&&r.url){const cand=directThumbCandidate(r.url);if(cand){src=cand;if(applyDirectThumbImmediately(r))saveRecords()}}
+if(!src&&slot.isConnected&&!slot.querySelector(".thumb,.thumbLoading")){slot.innerHTML="";slot.style.backgroundImage="url(\""+placeholderThumb(r.url)+"\")"}
 if(src&&slot.isConnected){
 const img=document.createElement("img");img.className="thumb";img.alt="";img.referrerPolicy="no-referrer";
 img.onerror=()=>{if(src&&src.includes("instagram.com/p/")&&src.includes("size=l")){const alt=src.replace("size=l","size=m");if(r.thumbUrl===src){r.thumbUrl=alt;r.thumbSrc=alt;saveRecords()}src=alt;img.src=alt;return}
-/* v54: meta/direct image failed to load -> thum.io screenshot -> placeholder */
+/* meta/direct image failed -> screenshot (never social) -> placeholder.
+   img stays off-DOM until onload, so no blank/broken-image ? ever shows. */
 const th=(r.url&&src&&!src.startsWith("blob:"))?thumThumb(r.url):"";
 if(th&&src!==th){r.thumbUrl=th;r.thumbSrc=th;saveRecords();src=th;img.src=th;return}
-if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords()}if(slot.isConnected&&img.isConnected)slot.innerHTML='<img class="thumb" alt="" src="'+placeholderThumb(r.url)+'">'};
-img.src=src;slot.innerHTML="";slot.appendChild(img);
+if(r.thumbUrl&&src===r.thumbUrl){r.thumbUrl="";saveRecords()}if(slot.isConnected){slot.innerHTML="";slot.style.backgroundImage="url(\""+placeholderThumb(r.url)+"\")"}};
+img.onload=()=>{if(slot.isConnected){slot.innerHTML="";slot.appendChild(img)}};img.src=src;if(img.complete&&img.naturalWidth>0&&slot.isConnected){slot.innerHTML="";slot.appendChild(img)}
 }
 }}
 function renderNav(){
@@ -471,17 +504,29 @@ state.tab=id;render();
 }));
 bindFab();
 }
+let searchComposing=false,pendingRender=null;
 function render(keepScroll){
+/* Never recreate the search input mid-IME-composition (Zhuyin ㄅㄆㄇ):
+   destroying the focused input kills composition and resets the cursor,
+   which reversed typed text (ㄅㄆㄇ -> ㄇㄆㄅ). Defer until compositionend. */
+if(searchComposing){pendingRender=keepScroll;return}
+const ae=document.activeElement;
+const searchFocus=(ae&&ae.id==="searchInput")?{start:ae.selectionStart,end:ae.selectionEnd,value:ae.value}:null;
+if(searchFocus)state.search=searchFocus.value;
 const keepY=typeof keepScroll==="number"?keepScroll:(keepScroll?window.scrollY:0);
-applyTheme();renderNav();
+try{applyTheme()}catch(e){}
+try{renderNav()}catch(e){}
 const v=document.getElementById("view");
+try{
 if(state.tab==="calendar")v.innerHTML=calendarHTML(),bindCalendar(v);
 else if(state.tab==="all")v.innerHTML=allHTML(),bindAll(v);
 else if(state.tab==="tags")v.innerHTML=tagsHTML(),bindTags(v);
 else v.innerHTML=mineHTML(),bindMine(v);
 bindCards(v);hydrateThumbs(v);
+}catch(e){try{v.innerHTML='<div class="empty">'+esc(t("empty"))+"</div>"}catch(_){}}
 if(keepScroll){const maxY=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);window.scrollTo(0,Math.min(keepY,maxY));requestAnimationFrame(()=>{const m=Math.max(0,document.documentElement.scrollHeight-window.innerHeight);window.scrollTo(0,Math.min(keepY,m))})}
 else window.scrollTo(0,0);
+if(searchFocus&&state.tab==="all"){const n=document.getElementById("searchInput");if(n){try{n.focus({preventScroll:true})}catch(e){n.focus()}try{const a=Math.min(searchFocus.start==null?n.value.length:searchFocus.start,n.value.length),b=Math.min(searchFocus.end==null?a:searchFocus.end,n.value.length);n.setSelectionRange(a,b)}catch(e){}}}
 }
 /* calendar */
 function calYM(){if(!state.calCursor){const td=taipeiToday();state.calCursor=td.slice(0,7);state.selDate=td}const[y,m]=state.calCursor.split("-").map(Number);return{y,m}}
@@ -492,18 +537,18 @@ const{y,m}=calYM();const first=new Date(y,m-1,1);const startDay=first.getDay();
 const daysIn=new Date(y,m,0).getDate();const prevDays=new Date(y,m-1,0).getDate();
 const td=taipeiToday();
 const byDate={};
-records.forEach(r=>{const d=state.calMode==="saved"?r.savedDate:r.watchDate;if(d){(byDate[d]=byDate[d]||[]).push(r)}});
+records.forEach(r=>{const d=state.calMode==="saved"?r.savedDate:String(r.watchDate||"").slice(0,10);if(d){(byDate[d]=byDate[d]||[]).push(r)}});
 let cells="";
 for(let i=0;i<42;i++){
 let d,dim=false,dt;
 if(i<startDay){d=prevDays-startDay+1+i;dim=true;const pm=m===1?{y:y-1,m:12}:{y,m:m-1};dt=dateOf(pm.y,pm.m,d)}
 else if(i>=startDay+daysIn){d=i-startDay-daysIn+1;dim=true;const nm=m===12?{y:y+1,m:1}:{y,m:m+1};dt=dateOf(nm.y,nm.m,d)}
 else{d=i-startDay+1;dt=dateOf(y,m,d)}
-const tagsOn=[...new Set((byDate[dt]||[]).map(r=>r.tag))].slice(0,4);
+const tagsOn=[...new Set((byDate[dt]||[]).map(r=>r.tag))].slice(0,6);
 cells+='<button class="day'+(dim?" dim":"")+(dt===td?" today":"")+(dt===state.selDate?" sel":"")+'" data-date="'+dt+'"><span>'+d+'</span><span class="dots">'+tagsOn.map(tg=>'<i style="background:'+tagColor(tg)+'"></i>').join("")+"</span></button>";
 if(i>=startDay+daysIn&&i%7===6)break;
 }
-const selList=records.filter(r=>(state.calMode==="saved"?r.savedDate:r.watchDate)===state.selDate);
+const selList=records.filter(r=>(state.calMode==="saved"?r.savedDate:String(r.watchDate||"").slice(0,10))===state.selDate);
 return '<div class="seg"><button data-mode="saved" class="'+(state.calMode==="saved"?"on":"")+'">'+esc(t("savedDay"))+'</button><button data-mode="watch" class="'+(state.calMode==="watch"?"on":"")+'">'+esc(t("watchDay"))+"</button></div>"
 +'<div class="calHead"><div class="ym">'+esc(t("ym")(y,m))+'</div><button id="calPrev" aria-label="prev">'+CHEV_L_SVG+'</button><button id="calToday">'+esc(t("today"))+'</button><button id="calNext" aria-label="next">'+CHEV_R_SVG+'</button></div>'
 +'<div id="calSwipe"><div class="week">'+t("week").map(w=>"<div>"+esc(w)+"</div>").join("")+'</div><div class="grid">'+cells+"</div></div>"
@@ -521,18 +566,40 @@ sw.addEventListener("touchstart",e=>{sx=e.touches[0].clientX;sy=e.touches[0].cli
 sw.addEventListener("touchend",e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=null;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.6){shiftMonth(dx<0?1:-1);render()}},{passive:true});
 }
 /* all */
-function allHTML(){
+function allResultsHTML(){
 const q=state.search.trim().toLowerCase();
 let list=records.filter(r=>!q||[r.title,r.note,r.url,tagName(r.tag)].join(" ").toLowerCase().includes(q));
-let body="";
-if(!list.length)body='<div class="empty">'+esc(records.length?t("noResults"):t("empty"))+"</div>";
-else{const groups={};sorted(list).forEach(r=>{(groups[r.savedDate]=groups[r.savedDate]||[]).push(r)});
-body=Object.keys(groups).sort().reverse().map(d=>'<div class="groupTitle">'+esc(t("dateFmt")(d))+"</div>"+groups[d].map(cardHTML).join("")).join("")}
-return '<input class="search" id="searchInput" type="search" placeholder="'+esc(t("searchPh"))+'" value="'+esc(state.search)+'">'+body;
+if(!list.length)return '<div class="empty">'+esc(records.length?t("noResults"):t("empty"))+"</div>";
+const groups={};sorted(list).forEach(r=>{(groups[r.savedDate]=groups[r.savedDate]||[]).push(r)});
+return Object.keys(groups).sort().reverse().map(d=>'<div class="groupTitle">'+esc(t("dateFmt")(d))+"</div>"+groups[d].map(cardHTML).join("")).join("");
+}
+function allHTML(){
+return '<input dir="ltr" class="search" id="searchInput" type="search" placeholder="'+esc(t("searchPh"))+'" value="'+esc(state.search)+'"><div id="searchResults">'+allResultsHTML()+"</div>";
 }
 function bindAll(v){
 const inp=v.querySelector("#searchInput");
-inp.addEventListener("input",()=>{state.search=inp.value;const pos=inp.selectionStart;render();const n=document.getElementById("searchInput");if(n){n.focus();try{n.setSelectionRange(pos,pos)}catch(e){}}});
+/* Typing only refreshes the results list below; the search input itself is
+   never recreated, so IME composition (Zhuyin) and the cursor stay intact
+   and text is entered left-to-right in order (ㄅㄆㄇ stays ㄅㄆㄇ). */
+function updateResults(){
+state.search=inp.value;
+const box=v.querySelector("#searchResults");
+if(box){box.innerHTML=allResultsHTML();bindCards(v);hydrateThumbs(box)}
+}
+inp.addEventListener("compositionstart",()=>{searchComposing=true});
+inp.addEventListener("compositionend",()=>{
+searchComposing=false;
+updateResults();
+if(pendingRender!==null){const k=pendingRender;pendingRender=null;render(k)}
+});
+inp.addEventListener("input",e=>{
+if(searchComposing||e.isComposing)return; /* wait for compositionend */
+updateResults();
+});
+inp.addEventListener("blur",()=>{
+if(searchComposing){searchComposing=false;updateResults()}
+if(pendingRender!==null){const k=pendingRender;pendingRender=null;render(k)}
+});
 }
 /* tags */
 function tagsHTML(){
@@ -545,12 +612,12 @@ function bindTags(v){v.querySelectorAll("[data-chip]").forEach(b=>b.onclick=()=>
 function mineHTML(){
 if(state.mineSub){
 const td=taipeiToday();
-const map={all:[t("statsAll"),records],unseen:[t("statsUnseen"),records.filter(r=>!r.seen)],fav:[t("statsFav"),records.filter(r=>r.fav)],month:[t("statsMonth"),records.filter(r=>(r.savedDate||"").slice(0,7)===td.slice(0,7))]};
+const map={all:[t("statsAll"),records],month:[t("statsMonth"),records.filter(r=>(r.savedDate||"").slice(0,7)===td.slice(0,7))],fav:[t("statsFav"),records.filter(r=>r.fav)],remind:[t("statsRemind"),records.filter(r=>r.watchDate)]};
 const[lab,list]=map[state.mineSub];
-return '<div class="dateTitle" style="margin-top:8px">'+esc(lab)+" · "+list.length+" "+esc(t("count"))+"</div>"+(list.length?sorted(list).map(cardHTML).join(""):'<div class="empty">'+esc(t("empty"))+"</div>");
+return '<div class="dateTitle" style="margin-top:8px">'+esc(lab)+" · "+list.length+" "+esc(t("count"))+"</div>"+(list.length?sorted(list).map(cardHTML).join(""):'<div class="empty">'+esc(state.mineSub==="remind"?t("remindEmpty"):t("empty"))+"</div>");
 }
 const td=taipeiToday();
-const stats=[["all",records.length,t("statsAll")],["unseen",records.filter(r=>!r.seen).length,t("statsUnseen")],["fav",records.filter(r=>r.fav).length,t("statsFav")],["month",records.filter(r=>(r.savedDate||"").slice(0,7)===td.slice(0,7)).length,t("statsMonth")]];
+const stats=[["all",records.length,t("statsAll")],["month",records.filter(r=>(r.savedDate||"").slice(0,7)===td.slice(0,7)).length,t("statsMonth")],["fav",records.filter(r=>r.fav).length,t("statsFav")],["remind",records.filter(r=>r.watchDate).length,t("statsRemind")]];
 return '<div class="stats">'+stats.map(([id,n,lab])=>'<button class="stat" data-stat="'+id+'"><div class="n">'+n+'</div><div class="l"><span>'+esc(lab)+'</span><span class="statChev">'+CHEV_R_SVG+'</span></div></button>').join("")+"</div>"
 +'<div class="setTitle">'+esc(t("settings"))+"</div>"
 +'<div class="setRow"><div class="lab">'+esc(t("palette"))+'</div><div class="palettes">'+PALETTES.map(p=>'<button class="pal'+(settings.palette===p.id?" on":"")+'" data-pal="'+p.id+'"><span class="sw" style="background:'+p.sw+'"></span><span>'+esc(t("pal_"+p.id))+"</span></button>").join("")+"</div></div>"
@@ -591,8 +658,7 @@ v.querySelectorAll("[data-card]").forEach(card=>bindCardSwipe(card));
 }
 function cardAction(act,id,btn){
 const r=recordById(id);if(!r)return;
-if(act==="seen"){r.seen=!r.seen;saveRecords();render(true)}
-else if(act==="fav"){r.fav=!r.fav;saveRecords();render(true)}
+if(act==="fav"){r.fav=!r.fav;saveRecords();render(true)}
 else if(act==="copy"){copyText(r.url||"")}
 else if(act==="edit"){openForm({recordId:r.id})}
 else if(act==="del"){confirmDelete(r)}
@@ -601,7 +667,7 @@ async function copyText(s){try{await navigator.clipboard.writeText(s);toast(t("c
 function bindCardSwipe(card){
 let sx=0,sy=0,dx=0,dragging=false,open=false,moved=false;
 card.addEventListener("pointerdown",e=>{if(e.target.closest("[data-act]"))return;sx=e.clientX;sy=e.clientY;dx=0;dragging=true;moved=false;card.style.transition="none"});
-card.addEventListener("pointermove",e=>{if(!dragging)return;const mx=e.clientX-sx,my=e.clientY-sy;if(Math.abs(my)>Math.abs(mx)&&Math.abs(mx)<8)return;dx=Math.max(-96,Math.min(96,mx+(open?-96:0)));if(Math.abs(mx)>6)moved=true;card.style.transform="translateX("+dx+"px)"});
+card.addEventListener("pointermove",e=>{if(!dragging)return;const mx=e.clientX-sx,my=e.clientY-sy;if(Math.abs(my)>Math.abs(mx)&&Math.abs(mx)<8)return;dx=Math.max(-96,Math.min(96,mx+(open?-96:0)));if(Math.abs(mx)>14)moved=true;card.style.transform="translateX("+dx+"px)"});
 function end(e){
 if(!dragging)return;dragging=false;card.style.transition="";
 const r=recordById(card.dataset.card);
@@ -615,10 +681,30 @@ open=false;card.style.transform="";
 card.addEventListener("pointerup",end);
 card.addEventListener("pointercancel",end);
 }
+/* v66: external links always open in a new browsing context
+   (_blank + noopener), never same-page navigation. In the iOS
+   home-screen app, navigating the app's own
+   page away to an external site (which then deep-links into e.g.
+   Instagram) leaves a blank page behind on return; opening _blank
+   keeps this page intact underneath, so closing the external view
+   lands straight back on the home page. */
+function openExternal(url){
+let u=String(url||"").trim();if(!u)return;
+if(!/^https?:\/\//i.test(u))u="https://"+u;
+/* v67: window.open(u,"_blank","noopener") is silently blocked / no-ops
+   in the iOS home-screen (standalone) app, so card taps did nothing.
+   A real anchor click is handled natively by iOS: it opens the external
+   app / Safari view over this page, and closing it returns straight to
+   the home page underneath -- no blank page, no same-page navigation. */
+const a=document.createElement("a");
+a.href=u;a.target="_blank";a.rel="noopener noreferrer";
+a.style.display="none";document.body.appendChild(a);
+a.click();a.remove();
+}
 function openRecord(r){
 const cur=recordById(r&&r.id)||r;if(!cur)return;
 if(cur.attId){openViewer(cur);return}
-if(cur.url)window.open(cur.url,"_blank","noopener");
+openExternal(cur.url);
 }
 function confirmDelete(r){
 const root=document.getElementById("modalRoot");
@@ -643,11 +729,16 @@ if(wrap){const rect=wrap.getBoundingClientRect();const removedH=rect.height+12;i
 const card=wrap.querySelector(".card");card.classList.add("deleting");wrap.style.transition="height .32s ease,margin .32s ease,opacity .32s ease";wrap.style.height=wrap.offsetHeight+"px";requestAnimationFrame(()=>{wrap.style.height="0";wrap.style.marginBottom="0";wrap.style.opacity="0"});await new Promise(res=>setTimeout(res,340))}
 records=records.filter(x=>x.id!==r.id);saveRecords();
 await blobDel(r.attId);await blobDel(r.thumbId);
-render(targetY);toast(t("deleted"));
+render(targetY);toast(t("deleted"));scheduleReminders();
 }
 /* ---------- metadata fetch (best effort, CORS may block) ---------- */
 function youtubeId(url){const m=String(url).match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{6,})/);return m?m[1]:null}
-function cleanMetaImage(u){const v=String(u||"").trim();return /^https?:\/\//i.test(v)?v:""}
+function cleanMetaImage(u){const v=String(u||"").trim();if(!/^https?:\/\//i.test(v))return "";if(v.includes("image.thum.io"))return ""; /* v64: meta image is never a full-page screenshot */
+/* v58: never the author's avatar/profile picture as the thumbnail.
+   v61: IG media endpoint + Microlink embed are post images, never filtered. */
+if(/instagram\.com\/p\/[\w-]+\/media\//i.test(v)||/api\.microlink\.io\/.*embed=image\.url/i.test(v))return v;
+if(/profile_images|\/profile\/|avatar|_normal\.|s150x150/i.test(v))return "";
+return v}
 /* Muse version: a direct image URL is its own thumbnail. */
 function isDirectImageUrl(u){try{const x=new URL(String(u));return /\.(?:jpe?g|png|gif|webp|avif|bmp)(?:$|[?#])/i.test(x.pathname+x.search)}catch(e){return /\.(?:jpe?g|png|gif|webp|avif|bmp)(?:[?#]|$)/i.test(String(u||""))}}
 /* Muse version og priority, used when HTML is available via Microlink data. */
@@ -677,48 +768,149 @@ const u=String(url||"");
 const ig=u.match(/instagram\.com\/(?:p|reel|tv)\/([\w-]+)/i);
 if(ig)return "https://www.instagram.com/p/"+ig[1]+"/media/?size=l";
 const host=domainOf(u);
-if(/(^|\.)threads\.(com|net)$/.test(host)||/(^|\.)(facebook\.com|fb\.watch|fb\.com)$/.test(host)||/(^|\.)(x|twitter)\.com$/.test(host))
+if(/(^|\.)(threads\.(com|net)|facebook\.com|fb\.watch|fb\.com)$/.test(host)||/(^|\.)(x|twitter)\.com$/.test(host))
 return "https://api.microlink.io/?url="+encodeURIComponent(u)+"&meta=false&embed=image.url";
 return "";
 }
-/* v54: screenshot fallback (thum.io) when meta/direct candidate fails.
-   Order: real meta image > IG direct > thum.io screenshot > platform
-   placeholder. Loaded via <img> as thumbUrl; placeholder only if the
-   screenshot <img> itself errors. */
+/* v61: use the direct candidate IMMEDIATELY as thumbUrl (rendered as
+   <img> over the placeholder) without waiting for meta/title fetch. */
+function applyDirectThumbImmediately(r){
+if(!r||!r.url||r.thumbId||r.thumbUrl)return false;
+if(r.attType&&r.attType.startsWith("image/")&&r.attId)return false;
+const cand=directThumbCandidate(r.url);if(!cand)return false;
+r.thumbUrl=cand;r.thumbSrc=cand;delete r.thumbSuspect;return true;
+}
+/* Screenshot fallback (thum.io) ONLY for non-social links.
+   v64: ALL social (IG/FB/Threads/X/TikTok/YouTube) NEVER gets a
+   full-page screenshot; only the real post image via meta/direct
+   candidate, else the platform placeholder. */
+function isThreadsUrl(url){return /(^|\.)threads\.(com|net)$/.test(domainOf(url))}
+function isScreenshotThumb(u){return String(u||"").includes("image.thum.io")}
 function thumThumb(url){
 const u=String(url||"");
-if(!/^https?:\/\//i.test(u))return "";
+if(!/^https?:\/\//i.test(u)||isSocialUrl(u))return "";
 return "https://image.thum.io/get/width/640/"+u;
 }
-function fetchJson(url,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||12000);
+function fetchJson(url,ms,signal){const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),ms||8000);
 const onAbort=()=>ctl.abort();if(signal){if(signal.aborted)ctl.abort();else signal.addEventListener("abort",onAbort,{once:true})}
 const done=()=>{clearTimeout(to);if(signal)signal.removeEventListener("abort",onAbort)};
 return fetch(url,{signal:ctl.signal}).then(r=>{done();if(!r.ok)throw new Error("bad");return r.json()}).catch(e=>{done();throw e})}
+/* v58: social card title = the author's account name text
+   (e.g. elva_julie), never the caption and never the avatar.
+   Extracted from meta author / oEmbed / @handle in title or URL.
+   If no author can be found, return "" (card shows the date). */
+function isGenericTitle(title,url){const t=String(title||"").trim();if(!t)return true;
+if(t===siteName(url)||t===domainOf(url)||t===url)return true;
+return /^(instagram|threads|facebook|youtube|tiktok|x)$/i.test(t)||/\bon (instagram|threads|facebook|youtube|tiktok|x)$/i.test(t)||/^(log in|login|sign up|登入|登录)/i.test(t)}
+function isSocialUrl(url){const h=domainOf(url);
+return h.includes("instagram")||h.includes("threads")||h.includes("facebook")||h==="fb.watch"||h==="fb.com"||h.includes("youtube")||h==="youtu.be"||h.includes("tiktok")||h.includes("douyin")||h==="x.com"||h.includes("twitter")}
+function cleanAuthorName(raw,url){
+if(raw&&typeof raw==="object")raw=raw.username||raw.handle||raw.screen_name||raw.unique_id||raw.name||raw.url||"";
+let a=String(raw||"").trim().replace(/\s+/g," ");
+if(!a)return "";
+const paren=a.match(/\(@([A-Za-z0-9_.]{1,30})\)/);if(paren)return paren[1];
+a=a.replace(/^@/,"").replace(/\s+on (instagram|threads|facebook|youtube|tiktok|x)$/i,"").trim();
+if(!a||a.length>60||isGenericTitle(a,url)||a===domainOf(url))return "";
+if(/^https?:\/\//i.test(a))return authorFromUrl(a);
+return a}
+function authorFromUrl(url){
+let u;try{u=new URL(String(url||""))}catch(e){return ""}
+const h=u.hostname.replace(/^(www\.|m\.|mobile\.|web\.)/,"");const seg=u.pathname.split("/").filter(Boolean).map(x=>{try{return decodeURIComponent(x)}catch(e){return x}});
+const reserved=new Set(["p","reel","reels","tv","stories","story","share","explore","accounts","direct","post","posts","status","video","videos","watch","shorts","live","embed","channel","user","profile.php","groups","pages","events","photo","photos","hashtag","search","login","signup","home","i","intent","settings","notifications","messages","bookmarks","following","followers","people","profile","about","clips","audio","locations","tags","comments","c"]);
+const ok=x=>{const v=String(x||"").replace(/^@/,"");return v&&!reserved.has(v.toLowerCase())&&/^[A-Za-z0-9_.\-]{1,40}$/.test(v)?v:""};
+const at=seg.find(x=>x.startsWith("@")&&x.length>1);if(at&&(h.includes("threads")||h.includes("tiktok")||h.includes("douyin")||h.includes("youtube")||h.includes("instagram")))return ok(at);
+if(h==="x.com"||h.includes("twitter"))return seg.length>=1?ok(seg[0]):"";
+if(h.includes("instagram")){
+ if(seg.length===1)return ok(seg[0]);
+ if(seg.length>=2&&["p","reel","reels","tv","stories","story"].includes(seg[1].toLowerCase()))return ok(seg[0]);
+ if(seg[0]==="stories"&&seg[1])return ok(seg[1]);
+ return ""}
+if(h.includes("threads"))return seg.length>=1?ok(seg[0]):"";
+if(h.includes("tiktok")||h.includes("douyin"))return seg.length>=1?ok(seg[0]):"";
+if(h.includes("youtube")){if(["channel","c","user","watch","shorts","live","embed"].includes((seg[0]||"").toLowerCase()))return "";return seg.length===1?ok(seg[0]):""}
+if(h.includes("facebook")||h==="fb.com"||h==="fb.watch"){
+ if(seg[0]==="people"&&seg[1])return seg[1].replace(/-/g," ");
+ if(seg.length>=1&&!["profile.php","watch","share","groups","events","photo","photos","video","videos","reel","reels","story.php","permalink.php"].includes(seg[0].toLowerCase()))return ok(seg[0]);
+ return ""}
+return ""}
+
+function authorFromText(title,description,url){
+const t=String(title||"").trim().replace(/\s+/g," ");
+const desc=String(description||"").trim().replace(/\s+/g," ");
+let m=t.match(/\(@([A-Za-z0-9_.]{1,30})\)/)||desc.match(/\(@([A-Za-z0-9_.]{1,30})\)/);if(m)return m[1];
+m=desc.match(/^[\d,.]+\s*(?:likes?|個讚|いいね|讚).*?-\s*([A-Za-z0-9_.]{1,30})\s+on\b/i);if(m)return m[1];
+m=t.match(/^(?:instagram\s+)?(?:photo|video|post|reel)\s+by\s+(.+?)(?:\s*[•·|:].*)?$/i);if(m)return cleanAuthorName(m[1],url);
+m=t.match(/^(.+?)\s*[•·]\s*(?:instagram|threads|facebook|tiktok|youtube|x)\b/i);if(m)return cleanAuthorName(m[1],url);
+m=t.match(/^(.+?)\s+on\s+(?:instagram|threads|facebook|tiktok|youtube|x)(?:\s*[:|•·].*)?$/i);if(m)return cleanAuthorName(m[1],url);
+m=t.match(/^(.+?)(?:\s*[-–|]\s*.+)?\s*\|\s*(?:facebook|instagram|threads|tiktok|youtube)$/i);if(m)return cleanAuthorName(m[1],url);
+m=desc.match(/^([A-Za-z0-9_.]{1,30})\s+on\s+(?:instagram|threads|tiktok)\b/i);if(m)return m[1];
+m=desc.match(/^([A-Za-z0-9_.]{2,30})\s*[:：]\s/);if(m&&isSocialUrl(url))return m[1];
+return ""}
+
+function isContentPlatform(url){const h=domainOf(url);return h.includes("threads")||h.includes("facebook")||h==="fb.watch"||h==="fb.com"||h==="x.com"||h.includes("twitter")}
+function isLikelyAuthorTitle(r){
+const t=String((r&&r.title)||"").trim();if(!t||isDateTitle(t)||isGenericTitle(t,r.url))return false;
+const h=domainOf(r.url);
+if(h==="x.com"||h.includes("twitter"))return t.includes("：")&&t.length>3;
+if(h.includes("threads")||h.includes("facebook")||h==="fb.watch"||h==="fb.com")
+return !/^@?[A-Za-z0-9_.]{1,30}$/.test(t)&&!/\(@[A-Za-z0-9_.]+\)/.test(t);
+if(h.includes("facebook")||h==="fb.watch"||h==="fb.com"||h.includes("youtube")||h==="youtu.be")
+return t.length<=40&&!/[。！？!?]/.test(t);
+return /^@?[A-Za-z0-9_.]{1,30}$/.test(t)}
+function cleanMetaTitle(title,description,url,author,resolvedUrl){
+let t=String(title||"").trim().replace(/\s+/g," ");
+let desc=String(description||"").trim().replace(/\s+/g," ");
+if(isSocialUrl(url)){
+const hh=domainOf(url);
+const stripCount=x=>String(x||"").replace(/^[\d,.]+\s*(likes?|reactions?|個讚|讚)[^:：]*[:：]\s*/i,"").replace(/^(.+?)\s+(?:on|在)\s+(?:Facebook|Threads)[^:：]*[:：]\s*/i,"").replace(/^["“「]|[\"”」]$/g,"").trim();
+if(hh.includes("threads")||hh.includes("facebook")||hh==="fb.watch"||hh==="fb.com"){
+const content=stripCount(desc)||stripCount(t);
+if(content&&!isGenericTitle(content,url)&&!/^@?[A-Za-z0-9_.]{1,30}$/.test(content))return content;
+}
+if(hh==="x.com"||hh.includes("twitter")){
+const auth=cleanAuthorName(author,url)||authorFromUrl(resolvedUrl)||authorFromUrl(url)||authorFromText(t,desc,url);
+let content=stripCount(desc);
+if(!content||isGenericTitle(content,url))content=stripCount(t.replace(/^X\s*上的\s*/,"").replace(/^(.+?)\s+on\s+X\s*[:：]\s*/i,""));
+if(auth&&content&&content!==auth)return auth+"："+content;
+if(content)return content;
+}
+/* @handle wins over display name; caption is never used. */
+const fromAuthor=cleanAuthorName(author,url);
+const handle=(String(author||"").match(/\(@([A-Za-z0-9_.]{1,30})\)/)||[])[1]
+||(t.match(/\(@([A-Za-z0-9_.]{1,30})\)/)||[])[1]
+||authorFromUrl(resolvedUrl)||authorFromUrl(url);
+if(handle)return handle;
+return fromAuthor||authorFromText(t,desc,url)||""}
+const cap=desc.match(/^[\d,.]+\s*(likes?|個讚|いいね).*?:\s*(.+)$/i);if(cap)desc=cap[2].replace(/^["“]|["”]$/g,"").trim();
+let auth=cleanAuthorName(author,url);
+if(isGenericTitle(t,url)&&desc&&!isGenericTitle(desc,url))t=desc;
+if(isGenericTitle(t,url)&&auth)t=auth;
+return isGenericTitle(t,url)?"":t}
 async function metaMicrolink(url,signal,ms){
 /* v49: simple single source + prerender=false (tested Threads ~0.7s
-   vs ~5s, image+title returned). v50: 12s window (Lin delegated
+   vs ~5s, image+title returned). v50: 8s window (Lin delegated
    the timing; real photo/video thumbs over platform placeholders). */
-const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&prerender=false",ms||12000,signal);
+const j=await fetchJson("https://api.microlink.io/?url="+encodeURIComponent(url)+"&prerender=false",ms||8000,signal);
 const d=(j&&j.data)||{};
 const imgOf=x=>x?(typeof x==="string"?x:(x.url||"")):"";
 /* Post/content image only — never avatar/logo. */
 const htmlCand=[d.html,d.content,d.body,j.html,j.content].find(x=>typeof x==="string"&&/<meta\b/i.test(x))||"";
 const ogImage=parseOgImage(htmlCand,url);
-const meta={title:d.title?String(d.title).trim():"",image:cleanMetaImage(ogImage||imgOf(d.image)),imageScore:150};
+const meta={title:cleanMetaTitle(d.title,d.description,url,d.author||d.publisher,d.url),image:cleanMetaImage(ogImage||imgOf(d.image)),imageScore:150};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
 async function metaOembed(url,signal){
 /* YouTube title only; thumbnail comes from the video id directly. */
-const j=await fetchJson("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(url),12000,signal);
-const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||""),imageScore:170};
+const j=await fetchJson("https://www.youtube.com/oembed?format=json&url="+encodeURIComponent(url),8000,signal);
+const meta={title:cleanMetaTitle(j.title,"",url,j.author_name,j.author_url),image:cleanMetaImage(j.thumbnail_url||""),imageScore:170};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
 
 async function metaTikTokOembed(url,signal){
-const j=await fetchJson("https://www.tiktok.com/oembed?url="+encodeURIComponent(url),12000,signal);
-const meta={title:j.title?String(j.title).trim():"",image:cleanMetaImage(j.thumbnail_url||""),imageScore:170};
+const j=await fetchJson("https://www.tiktok.com/oembed?url="+encodeURIComponent(url),8000,signal);
+const meta={title:cleanMetaTitle(j.title,"",url,j.author_unique_id||j.author_name,j.author_url),image:cleanMetaImage(j.thumbnail_url||""),imageScore:170};
 if(!meta.title&&!meta.image)throw new Error("empty");
 return meta;
 }
@@ -726,12 +918,12 @@ async function metaXSyndication(url,signal){
 const m=String(url).match(/(?:x|twitter)\.com\/[^/]+\/status\/(\d+)/);
 if(!m)throw new Error("none");
 const api="https://cdn.syndication.twimg.com/tweet-result?id="+m[1]+"&lang=en&token=x";
-const j=await fetchJson(api,12000,signal);
+const j=await fetchJson(api,8000,signal);
 const media=(j&&j.mediaDetails&&j.mediaDetails[0])||null;
 const photo=(j&&j.photos&&j.photos[0])||null;
 const video=(j&&j.video&&j.video.poster)||"";
 const image=cleanMetaImage((media&&media.media_url_https)||(photo&&photo.url)||video||"");
-const title=j&&j.text?String(j.text).replace(/https?:\/\/\S+/g,"").trim().slice(0,120):"";
+const title=cleanAuthorName(j&&j.user&&(j.user.screen_name||j.user.name),url)||authorFromUrl(url);
 if(!title&&!image)throw new Error("empty");
 return {title:title,image:image,imageScore:180};
 }
@@ -749,24 +941,29 @@ metaCacheMem[url]=o.meta;return o.meta}catch(e){try{localStorage.removeItem("lc_
 }
 function metaCacheSet(url,meta){
 /* Only cache complete results: a title-only or image-only entry would
-   poison later fetches and the missing half would never be retried. */
-if(!meta||!meta.title||!meta.image)return;
+   poison later fetches and the missing half would never be retried.
+*/
+if(!meta||!meta.title||!meta.image||isGenericTitle(meta.title,url))return;
 metaCacheMem[url]=meta;
 try{localStorage.setItem("lc_meta_"+url,JSON.stringify({at:Date.now(),meta:meta}))}catch(e){}
 }
 function preloadThumb(imageUrl){if(imageUrl){try{const im=new Image();im.referrerPolicy="no-referrer";im.src=imageUrl}catch(e){}}}
-/* v47/v50: save first, then background recognition gets ONE 12-second window
-   per record (link meta and/or photo/file OCR combined). When the window
-   ends, fetches are aborted, the record is marked recogDone (persisted),
-   the platform placeholder / date title stays, and opening the app never
-   retries it. Only a manual edit clears recogDone and re-triggers. */
-const RECOG_BUDGET_MS=12000;
+/* v47/v50: save first, then background recognition gets ONE 8-second window
+   per record per open. When it ends, fetches abort and recogDone stops
+   retries — except social creator titles (v63), which retry on every
+   open until the creator account is found. */
+const RECOG_BUDGET_MS=8000;
 const recogPending=new Map();
-function recogStart(id){recogPending.set(id,(recogPending.get(id)||0)+1)}
+function recogStart(id){recogPending.set(id,(recogPending.get(id)||0)+1);
+/* Hard stop: at 8s the spinner/title animation ends even if a fetch
+   is still unwinding; recogFinish renders the final static state. */
+setTimeout(()=>{if(recogPending.has(id)){metaLoading.delete(id);ocrLoading.delete(id);try{render(true)}catch(e){}}},RECOG_BUDGET_MS+50)}
 function recogFinish(id){const n=(recogPending.get(id)||1)-1;
 if(n>0){recogPending.set(id,n);return}
-recogPending.delete(id);const cur=recordById(id);
-if(cur&&!cur.recogDone){cur.recogDone=true;saveRecords()}}
+recogPending.delete(id);metaLoading.delete(id);ocrLoading.delete(id);const cur=recordById(id);
+if(cur){if(needsAuthorTitle(cur)){delete cur.recogDone;cur.authorTitlePending=true;saveRecords()}
+else if(!cur.recogDone||cur.authorTitlePending){cur.recogDone=true;delete cur.authorTitlePending;saveRecords()}}
+try{render(true)}catch(e){}}
 function withRecogTimeout(promise,ms){return Promise.race([promise,
 new Promise((_,rej)=>setTimeout(()=>rej(new Error("recog-timeout")),Math.max(0,ms)))])}
 const fetchMetaInflight={};
@@ -781,24 +978,25 @@ const ctl=new AbortController();const signal=ctl.signal;
 const killTimer=setTimeout(()=>ctl.abort(),budget);
 try{
 const cached=force?null:metaCacheGet(url);
-if(cached&&cached.title&&cached.image){preloadThumb(cached.image);return {title:cached.title,image:cached.image}}
-const meta={title:(cached&&cached.title)||"",image:cleanMetaImage(cached&&cached.image),imageScore:(cached&&cached.imageScore)||0};
+if(cached&&cached.title&&cached.image&&!isGenericTitle(cached.title,url)&&!(isSocialUrl(url)&&isScreenshotThumb(cached.image))){preloadThumb(cached.image);return {title:cached.title,image:cached.image}}
+const cachedImg=(cached&&isSocialUrl(url)&&isScreenshotThumb(cached.image))?"":cleanMetaImage(cached&&cached.image);
+const meta={title:(cached&&!isGenericTitle(cached.title,url)?cached.title:"")||"",image:cachedImg,imageScore:cachedImg?((cached&&cached.imageScore)||0):0};
 const yt=youtubeId(url);if(yt&&!meta.image){meta.image="https://i.ytimg.com/vi/"+yt+"/hqdefault.jpg";meta.imageScore=160}
 if(!yt&&isDirectImageUrl(url)){meta.image=url;meta.imageScore=190;preloadThumb(meta.image);metaCacheSet(url,meta);return meta}
 /* v48: ONE simple source per platform, like the early working version.
    IG/Threads/FB/general: Microlink only (just ?url=). YouTube: id thumb
    + oEmbed title. TikTok: oEmbed. X: syndication. No proxies, no
    screenshot/embed/proxy races — failure keeps the platform placeholder.
-   Still bounded by the save-first 12s background window (signal). */
+   Still bounded by the save-first 8s background window (signal). */
 const host=domainOf(url);
 const directCand=yt?"":directThumbCandidate(url);
 if(directCand)preloadThumb(directCand); /* warm <img> cache in parallel, no CORS */
 try{
 let m=null;
 if(yt)m=await metaOembed(url,signal);
-else if(/(^|\.)tiktok\.com$/.test(host)||host.includes("douyin"))m=await metaTikTokOembed(url,signal);
+else if(host.includes("tiktok"))m=await metaTikTokOembed(url,signal);
 else if(/(^|\.)(x|twitter)\.com$/.test(host))m=await metaXSyndication(url,signal);
-else m=await metaMicrolink(url,signal,directCand?Math.min(budget,8000):12000);
+else m=await metaMicrolink(url,signal,directCand?Math.min(budget,8000):8000);
 if(m){
 if(!meta.title&&m.title)meta.title=m.title;
 if(m.image&&!yt){meta.image=m.image;meta.imageScore=m.imageScore||150}
@@ -824,18 +1022,26 @@ const key="thumb_"+r.id;await blobPut(key,blob,"");const cur=recordById(r.id)||r
 catch(e){const cur=recordById(r.id)||r;if(!cur.thumbId){cur.thumbUrl=imageUrl;cur.thumbSrc=imageUrl;saveRecords()}}
 }
 function titleIsAuto(r){
-if(!r.title||r.title===r.url||r.title===domainOf(r.url)||r.title===siteName(r.url))return true;
+if(!r.title||isDateTitle(r.title)||isGenericTitle(r.title,r.url))return true;
 return r.titleAuto===true;
 }
+/* v63: a social record whose auto title is not yet the creator
+   account always needs another attempt — recogDone never stops it.
+   Only a found creator (or a user-typed title) ends the retries. */
+function needsAuthorTitle(r){
+return !!(r&&r.url&&isSocialUrl(r.url)&&titleIsAuto(r)&&!isLikelyAuthorTitle(r))}
 function needsMeta(r){
-if(!r.url||r.recogDone)return false;
+if(!r.url)return false;
+if(needsAuthorTitle(r))return true;
+if(r.recogDone)return false;
+if(r.authorTitlePending)return true;
 const hasThumb=!!(((r.thumbId||r.thumbUrl)&&!r.thumbSuspect)||(r.attType&&r.attType.startsWith("image/")&&r.attId));
-const hasTitle=!titleIsAuto(r)||!!(r.title&&r.title!==r.url&&r.title!==domainOf(r.url)&&r.title!==siteName(r.url));
+const hasTitle=!titleIsAuto(r)||!!(r.title&&!isDateTitle(r.title)&&!isGenericTitle(r.title,r.url));
 return !hasThumb||!hasTitle;
 }
 async function applyMeta(r,meta,budgetMs){
 let changed=false;
-if(meta.title&&titleIsAuto(r)&&r.title!==meta.title){r.title=meta.title;r.titleAuto=true;changed=true}
+if(meta.title&&!isGenericTitle(meta.title,r.url)&&titleIsAuto(r)&&(!isSocialUrl(r.url)||isLikelyAuthorTitle({title:meta.title,url:r.url}))){if(r.title!==meta.title){r.title=meta.title;changed=true}r.titleAuto=true;if(r.authorTitlePending){delete r.authorTitlePending;changed=true}}
 if(meta.image&&(!r.thumbId&&!r.thumbUrl||r.thumbSuspect)){
 if(r.thumbId&&r.thumbSrc!==meta.image)await blobDel(r.thumbId);
 if(r.thumbSrc!==meta.image){r.thumbId=null;r.thumbUrl=""}
@@ -844,8 +1050,9 @@ if(changed)saveRecords();
 return changed;
 }
 let backfilling=false,backfillAgain=false;
-/* One 12-second attempt per record, then stop for good (recogDone).
-   No retry loop, no backoff, nothing on later opens. */
+/* One 8-second attempt per record per open, then stop (recogDone) —
+   EXCEPT social creator titles: unknown creator retries on every
+   open / foreground until found (needsAuthorTitle). */
 async function backfillMeta(){
 if(backfilling){backfillAgain=true;return}
 backfilling=true;
@@ -853,15 +1060,17 @@ try{
 do{
 backfillAgain=false;
 const queue=records.slice().filter(r=>needsMeta(r));
-if(queue.length){queue.forEach(r=>metaLoading.add(r.id));render(true)}
+/* v69: queued records are not "loading" yet — spinner starts per worker. */
 let idx=0;
 async function worker(){
 while(idx<queue.length){
 const r=queue[idx++];
 if(!needsMeta(r)){metaLoading.delete(r.id);continue}
+metaLoading.add(r.id);render(true);
+if(applyDirectThumbImmediately(r)){saveRecords();render(true)}
 recogStart(r.id);
 const startedAt=Date.now();
-try{const force=!!r.thumbSuspect;
+try{const force=!!r.thumbSuspect||needsAuthorTitle(r);
 const meta=await fetchMeta(r.url,force,RECOG_BUDGET_MS);
 const cur=recordById(r.id);
 if(cur)await applyMeta(cur,meta,RECOG_BUDGET_MS-(Date.now()-startedAt));
@@ -878,7 +1087,7 @@ backfilling=false;
 }
 /* Background OCR / file extraction after an instant save: fills only
    fields the user left automatic/empty, never overwrites user input.
-   OCR + any link meta for a URL found by OCR share the same 12s window. */
+   OCR + any link meta for a URL found by OCR share the same 8s window. */
 async function runPendingJob(r,job){
 recogStart(r.id);
 ocrLoading.add(r.id);render(true);
@@ -909,27 +1118,40 @@ recogFinish(r.id);
 render(true);
 }
 }
+/* ---------- reminder notifications (web: only while page open) ---------- */
+function watchInputValue(w){w=String(w||"");if(/^\d{4}-\d{2}-\d{2}$/.test(w))return w+"T09:00";return w.replace(" ","T").slice(0,16)}
+const remindTimers=new Map();
+function scheduleReminders(){
+for(const id of remindTimers.values())clearTimeout(id);remindTimers.clear();
+if(!("Notification" in window)||Notification.permission!=="granted")return;
+const now=Date.now();
+for(const r of records){if(!r.watchDate)continue;
+const when=new Date(String(r.watchDate).replace(" ","T")).getTime();
+if(!when||when<=now||when-now>2147483647)continue;
+remindTimers.set(r.id,setTimeout(()=>{try{new Notification("書籤日曆提醒",{body:r.title||"你存的資料提醒時間到了",icon:"icon-192.png"})}catch(e){}},when-now))}}
+function requestReminderPermission(){try{if("Notification" in window&&Notification.permission==="default")Notification.requestPermission().then(()=>scheduleReminders())}catch(e){}}
 /* ---------- form ---------- */
 function openForm(opts){
 opts=opts||{};const rec=opts.recordId?recordById(opts.recordId):(opts.record?recordById(opts.record.id)||opts.record:null);const pre=opts.prefill||{};
 const source=rec?rec.source:(pre.source||"manual");
 const urlOptional=source!=="manual";
-let selTag=rec?rec.tag:(pre.tag||"study");
+let selTag=rec?rec.tag:(pre.tag||"life");
 const root=document.getElementById("modalRoot");
 root.innerHTML='<div class="overlay" id="formOverlay"><div class="sheet"><h2>'+esc(rec?t("edit"):t("add"))+"</h2>"
-+'<div class="field"><label>'+esc(urlOptional?t("urlOpt"):t("url"))+'</label><input id="fUrl" type="url" inputmode="url" placeholder="https://…" value="'+esc(rec?rec.url||"":pre.url||"")+'"></div>'
-+'<div class="field"><label>'+esc(t("title"))+' <span id="fMetaState" style="font-weight:400;opacity:.65;font-size:12px"></span></label><input id="fTitle" placeholder="'+esc(t("titlePh"))+'" value="'+esc((()=>{if(rec&&isNoTextRecord(rec))return recordDateTitle(rec);const tv=rec?rec.title||"":pre.title||"";const uv=rec?rec.url||"":pre.url||"";return tv&&tv!==uv&&tv!==domainOf(uv)?tv:""})())+'"></div>'
-+'<div class="field"><label>'+esc(t("note"))+'</label><textarea id="fNote" rows="3">'+esc(rec?rec.note||"":pre.note||"")+"</textarea></div>"
++'<div class="field"><label>'+esc(urlOptional?t("urlOpt"):t("url"))+'</label><input dir="ltr" id="fUrl" type="url" inputmode="url" placeholder="https://…" value="'+esc(rec?rec.url||"":pre.url||"")+'"></div>'
++'<div class="field"><label>'+esc(t("title"))+' <span id="fMetaState" style="font-weight:400;opacity:.65;font-size:12px"></span></label><input dir="ltr" id="fTitle" placeholder="'+esc(t("titlePh"))+'" value="'+esc((()=>{if(rec&&isNoTextRecord(rec))return recordDateTitle(rec);const tv=rec?rec.title||"":pre.title||"";const uv=rec?rec.url||"":pre.url||"";return tv&&tv!==uv&&tv!==domainOf(uv)?tv:""})())+'"></div>'
++'<div class="field"><label>'+esc(t("note"))+'</label><textarea dir="ltr" id="fNote" rows="3">'+esc(rec?rec.note||"":pre.note||"")+"</textarea></div>"
 +'<div class="field"><label>'+esc(t("tag"))+'</label><div class="tagPick" id="fTags"></div></div>'
-+'<div class="field"><label>'+esc(t("customTag"))+'</label><input id="fCustom" placeholder="'+esc(t("customPh"))+'"></div>'
++'<div class="field"><label>'+esc(t("customTag"))+'</label><input dir="ltr" id="fCustom" placeholder="'+esc(t("customPh"))+'"></div>'
 +'<div class="fieldRow"><div class="field"><label>'+esc(t("savedDate"))+'</label><input id="fSaved" type="date" value="'+esc(rec?rec.savedDate:pre.savedDate||taipeiToday())+'"></div>'
-+'<div class="field"><label>'+esc(t("watchDate"))+'</label><input id="fWatch" type="date" value="'+esc(rec?rec.watchDate||"":pre.watchDate||"")+'"></div></div>'
++'<div class="field"><label>'+esc(t("watchDate"))+'</label><input id="fWatch" type="datetime-local" value="'+esc(watchInputValue(rec?rec.watchDate||"":pre.watchDate||""))+'"><button type="button" id="fWatchClear" style="color:var(--muted);font-size:13px;padding:6px 2px">'+esc(t("clearWatch"))+'</button></div></div>'
 +'<div class="formBtns"><button class="btnCancel" id="fCancel">'+esc(t("cancel"))+'</button><button class="btnSave" id="fSave">'+esc(t("save"))+"</button></div>"
 +"</div></div>";
 const tagBox=root.querySelector("#fTags");
 function drawTags(){tagBox.innerHTML=allTags().map(tg=>'<button class="chip'+(selTag===tg?" on":"")+'" data-ftag="'+esc(tg)+'"><i style="background:'+tagColor(tg)+'"></i>'+esc(tagName(tg))+"</button>").join("");
 tagBox.querySelectorAll("[data-ftag]").forEach(b=>b.onclick=()=>{selTag=b.dataset.ftag;root.querySelector("#fCustom").value="";drawTags()})}
 drawTags();
+root.querySelector("#fWatchClear").onclick=()=>{root.querySelector("#fWatch").value=""};
 let prefetchUrl="",prefetchMeta=null,prefetchTimer=null,prefetchPromise=null;
 const urlInput=root.querySelector("#fUrl"),titleInput=root.querySelector("#fTitle"),metaState=root.querySelector("#fMetaState");
 function showRecognizing(){const v=urlInput.value.trim();if(metaState&&v&&v.includes("."))metaState.innerHTML=recognizingHTML();else if(metaState&&!v)metaState.textContent=""}
@@ -962,7 +1184,7 @@ const tag=custom||selTag;
 let title=root.querySelector("#fTitle").value.trim();
 const note=root.querySelector("#fNote").value.trim();
 const savedDate=root.querySelector("#fSaved").value||taipeiToday();
-const watchDate=root.querySelector("#fWatch").value||"";
+const watchDate=(root.querySelector("#fWatch").value||"").replace("T"," ");
 let meta={title:"",image:""};
 let pendingMeta=null;
 const needsFetch=!!(url&&(!title||title===url||!rec||rec.url!==url||!((rec.thumbId&&!rec.thumbSuspect)||rec.thumbUrl)));
@@ -971,21 +1193,23 @@ if(needsFetch&&!(meta.title&&meta.image))pendingMeta=(prefetchPromise&&prefetchU
 /* Instant save (0s): never wait on the save screen. The card returns
    immediately with 辨識中; pendingMeta / pendingJob finish in background. */
 if((!title||title===url||title===domainOf(url)||isDateTitle(title)||isOldPhotoTitle(title))&&meta.title)title=meta.title;
-if(isAttachmentSource(source)&&(!title||isOldPhotoTitle(title)||isDateTitle(title)||((source==="album"||source==="camera"||String((rec&&rec.attType)||pre.attType||"").startsWith("image/"))&&isGarbledText(title))))title=dateTitle(savedDate);
-if(url&&(!title||title===url||title===domainOf(url)))title=siteName(url);
-const titleAuto=!title||title===url||title===siteName(url)||(meta.title&&title===meta.title)||(isAttachmentSource(source)&&isDateTitle(title));
+if(isAttachmentSource(source)&&!(url&&isSocialUrl(url))&&(!title||isOldPhotoTitle(title)||isDateTitle(title)||((source==="album"||source==="camera"||String((rec&&rec.attType)||pre.attType||"").startsWith("image/"))&&isGarbledText(title))))title=dateTitle(savedDate);
+if(url&&(!title||title===url||title===domainOf(url)||isGenericTitle(title,url)))title=isSocialUrl(url)?"":dateTitle(savedDate);
+const titleAuto=!title||title===url||isGenericTitle(title,url)||isDateTitle(title)||(meta.title&&title===meta.title);
 let r;
 if(rec){if(rec.url!==url){const oldThumb=rec.thumbId;rec.thumbId=null;rec.thumbUrl="";rec.thumbSrc="";delete rec.thumbSuspect;delete rec.metaTriedAt;if(oldThumb)blobDel(oldThumb).catch(()=>{})}
 /* Manual edit is the one way to re-trigger recognition after it stopped. */
-delete rec.recogDone;
+delete rec.recogDone;delete rec.authorTitlePending;
 Object.assign(rec,{url,title,titleAuto,note,tag,savedDate,watchDate});r=rec}
 else{r={id:uid(),url,title,titleAuto,note,tag,savedDate,watchDate,seen:false,fav:false,source:source,attId:pre.attId||null,attType:pre.attType||"",attName:pre.attName||"",thumbId:(pre.thumbId&&!failedThumbIds.has(pre.thumbId))?pre.thumbId:null,thumbUrl:"",createdAt:Date.now()};records.push(r)}
 const pendingJob=(!rec&&typeof pre.pendingJob==="function")?pre.pendingJob
 :(rec&&isAttachmentSource(source)&&rec.attId?makeAttachmentJob(rec):null);
 if(pendingJob)ocrLoading.add(r.id);
 if(url&&(pendingMeta||meta.image||needsMeta(r)))metaLoading.add(r.id);
-saveRecords();close();render();toast(t("saved"));
-/* Save first: recognition now runs in background for at most 12 seconds
+if(needsAuthorTitle(r)){r.authorTitlePending=true;delete r.recogDone}
+applyDirectThumbImmediately(r); /* v61: direct thumb shows at once, meta/title continue in background */
+saveRecords();close();render();toast(t("saved"));if(watchDate)requestReminderPermission();scheduleReminders();
+/* Save first: recognition now runs in background for at most 8 seconds
    total, then stops (placeholder/date title kept, recogDone set). */
 const saveStartedAt=Date.now();
 const recogLeft=()=>RECOG_BUDGET_MS-(Date.now()-saveStartedAt);
@@ -1083,6 +1307,11 @@ sh.addEventListener("pointerup",()=>{if(!active)return;active=false;const inner=
 inner.style.transform="";inner.style.background="#fff";const svg=inner.querySelector("svg");if(svg)svg.style.opacity="0";sh.style.transform="";
 if(dy>48)closeCamera();else capturePhoto()});
 sh.addEventListener("pointercancel",()=>{active=false;sh.style.transform=""});
+/* 整個拍照畫面下滑返回 */
+const camEl=document.getElementById("camera");let csy=0,csx=0,cActive=false;
+camEl.addEventListener("pointerdown",e=>{if(e.target.closest("#shutter,#camRetry"))return;csy=e.clientY;csx=e.clientX;cActive=true});
+camEl.addEventListener("pointerup",e=>{if(!cActive)return;cActive=false;const dy=e.clientY-csy,dx=e.clientX-csx;if(dy>80&&dy>Math.abs(dx))closeCamera()});
+camEl.addEventListener("pointercancel",()=>{cActive=false});
 })();
 async function capturePhoto(){
 const v=document.getElementById("camVideo");
@@ -1257,10 +1486,11 @@ if(type.startsWith("image/")){body.innerHTML='<img alt="" src="'+url+'">';bindZo
 else if(type==="application/pdf"){body.innerHTML='<iframe src="'+url+'"></iframe>'}
 else{const txt=await rec.blob.text();body.innerHTML='<div class="viewText">'+esc(txt)+"</div>"}
 }
-bar.innerHTML=(r.url?'<a href="'+esc(r.url)+'" target="_blank" rel="noopener">'+esc(t("open"))+'</a><button class="txt" id="viewCopy">'+esc(t("copy"))+"</button>":"")
+bar.innerHTML=(r.url?'<button class="txt" id="viewOpen">'+esc(t("open"))+'</button><button class="txt" id="viewCopy">'+esc(t("copy"))+"</button>":"")
 +'<button class="ret" id="viewReturn" aria-label="back">'+RETURN_SVG+"</button>";
 bar.dataset.recordId=r.id;
 bar.querySelector("#viewReturn").onclick=()=>viewer.classList.remove("open");
+const op=bar.querySelector("#viewOpen");if(op)op.onclick=()=>{const cur=recordById(bar.dataset.recordId);if(cur)openExternal(cur.url)};
 const cp=bar.querySelector("#viewCopy");if(cp)cp.onclick=()=>{const cur=recordById(bar.dataset.recordId);if(cur)copyText(cur.url)};
 }
 let zoomState=null;
@@ -1318,7 +1548,7 @@ metaCachePurgeEmpty();
 /* v51 one-time: Muse-version thumbnail logic ported (direct image URL,
    og priority via Microlink HTML, no avatar/logo filters). Records that
    failed/stopped before (recogDone, still missing thumb/title) get ONE
-   more 12s attempt; then recogDone stops them again. Platform
+   more 8s attempt; then recogDone stops them again. Platform
    placeholder stays display-only and never counts as a stored thumb. */
 try{if(!localStorage.getItem("lc_v51_muse_thumb_retry")){
 let cleared=false;
@@ -1328,7 +1558,7 @@ if(cleared)saveRecords();
 }}catch(e){}
 /* v53 one-time: direct-image thumb candidates (IG media endpoint,
    Threads/FB/X Microlink embed) bypass Microlink API rate limits.
-   Records that failed before get ONE more 12s attempt. */
+   Records that failed before get ONE more 8s attempt. */
 try{if(!localStorage.getItem("lc_v53_direct_thumb_retry")){
 let cleared=false;
 for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
@@ -1336,15 +1566,110 @@ localStorage.setItem("lc_v53_direct_thumb_retry","1");
 if(cleared)saveRecords();
 }}catch(e){}
 /* v54 one-time: thum.io screenshot fallback after meta/direct failure.
-   Records that failed before get ONE more 12s attempt. */
+   Records that failed before get ONE more 8s attempt. */
 try{if(!localStorage.getItem("lc_v54_thum_retry")){
 let cleared=false;
 for(const r of records){if(r.url&&r.recogDone){delete r.recogDone;if(needsMeta(r))cleared=true;else r.recogDone=true}}
 localStorage.setItem("lc_v54_thum_retry","1");
 if(cleared)saveRecords();
 }}catch(e){}
-render();
-backfillMeta();
+/* v56 one-time: existing records whose title is only the platform name
+   (Instagram/Threads/Facebook…) get ONE more title fetch; their cached
+   meta is dropped first so a cached generic title cannot short-circuit. */
+try{if(!localStorage.getItem("lc_v56_title_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&isUrlTitle(r)){try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];if(r.recogDone){delete r.recogDone;cleared=true}}}
+localStorage.setItem("lc_v56_title_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+/* v57 one-time: platform-name titles never shown (caption/author or date);
+   existing such records get ONE more fetch, cached meta dropped first. */
+try{if(!localStorage.getItem("lc_v57_title_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&isUrlTitle(r)){try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];if(r.recogDone){delete r.recogDone;cleared=true}}}
+localStorage.setItem("lc_v57_title_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+/* v58 one-time: social titles become the author account name text
+   (not caption, not avatar). Existing auto-titled social records get
+   ONE more fetch (cached caption meta dropped); clearly-caption
+   titles show the date until the author name arrives. User-typed
+   titles are left alone. */
+try{if(!localStorage.getItem("lc_v58_author_title_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&isSocialUrl(r.url)&&titleIsAuto(r)){
+try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];
+delete r.recogDone;r.authorTitlePending=true;cleared=true;
+if(!isLikelyAuthorTitle(r)){r.title=recordDateTitle(r);r.titleAuto=true}}}
+localStorage.setItem("lc_v58_author_title_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+/* v59 one-time: Threads records holding a thum.io full-page screenshot
+   thumb lose it and get ONE more attempt to grab the real post image
+   (meta/direct like IG); placeholder if that fails. */
+try{if(!localStorage.getItem("lc_v59_threads_thumb_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&isThreadsUrl(r.url)&&(String(r.thumbUrl||"").includes("image.thum.io")||String(r.thumbSrc||"").includes("image.thum.io"))){
+try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];
+if(r.thumbId)blobDel(r.thumbId).catch(()=>{});
+r.thumbId=null;r.thumbUrl="";r.thumbSrc="";delete r.thumbSuspect;delete r.recogDone;cleared=true}}
+localStorage.setItem("lc_v59_threads_thumb_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+/* v61 one-time: placeholder records (IG/Threads/FB/X) get the direct
+   candidate thumbUrl immediately and ONE more meta/title attempt. */
+try{if(!localStorage.getItem("lc_v61_direct_thumb_retry")){
+let cleared=false;
+for(const r of records){if(!r.url)continue;
+const cand=directThumbCandidate(r.url);if(!cand)continue;
+const isPlaceholder=!r.thumbId&&!r.thumbUrl;
+const isScreenshot=String(r.thumbUrl||"").includes("image.thum.io")||String(r.thumbSrc||"").includes("image.thum.io");
+if(isPlaceholder||isScreenshot){
+if(isScreenshot){if(r.thumbId)blobDel(r.thumbId).catch(()=>{});r.thumbId=null;r.thumbUrl="";r.thumbSrc=""}
+applyDirectThumbImmediately(r);
+try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];
+delete r.recogDone;cleared=true}}
+localStorage.setItem("lc_v61_direct_thumb_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+/* v62 one-time: social records still showing the date as title get
+   ONE more creator-name fetch with stronger extraction. */
+try{if(!localStorage.getItem("lc_v62_creator_title_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&isSocialUrl(r.url)&&titleIsAuto(r)&&(isDateTitle(r.title)||isGenericTitle(r.title,r.url)||r.authorTitlePending)){
+try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];
+delete r.recogDone;r.authorTitlePending=true;cleared=true}}
+localStorage.setItem("lc_v62_creator_title_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+/* v63: social titles are the creator account, never the date;
+   unknown creator shows 辨識中 and retries on every open until
+   found. Threads thumb stays embed/meta post image, no screenshot
+   (savetik-style server extraction is not possible in a static
+   web app; embed=image.url is the web equivalent). */
+try{let cleared=false;
+for(const r of records){if(needsAuthorTitle(r)){
+try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];
+if(r.recogDone||!r.authorTitlePending)cleared=true;
+delete r.recogDone;r.authorTitlePending=true;
+if(isDateTitle(r.title)||isGenericTitle(r.title,r.url)){r.title="";r.titleAuto=true;cleared=true}}}
+if(cleared)saveRecords();}catch(e){}
+/* v64 one-time: ALL social records holding a thum.io full-page
+   screenshot thumb lose it and retry for the real post image
+   (meta/direct only); placeholder if that fails. */
+try{if(!localStorage.getItem("lc_v64_social_no_screenshot_retry")){
+let cleared=false;
+for(const r of records){if(r.url&&isSocialUrl(r.url)&&(isScreenshotThumb(r.thumbUrl)||isScreenshotThumb(r.thumbSrc))){
+try{localStorage.removeItem("lc_meta_"+r.url)}catch(e){}delete metaCacheMem[r.url];
+if(r.thumbId)blobDel(r.thumbId).catch(()=>{});
+r.thumbId=null;r.thumbUrl="";r.thumbSrc="";delete r.thumbSuspect;delete r.recogDone;
+applyDirectThumbImmediately(r);cleared=true}}
+localStorage.setItem("lc_v64_social_no_screenshot_retry","1");
+if(cleared)saveRecords();
+}}catch(e){}
+try{render()}catch(e){try{renderNav()}catch(_){}}
+try{scheduleReminders()}catch(e){}
+try{backfillMeta()}catch(e){}
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")backfillMeta()});
 window.addEventListener("pageshow",()=>backfillMeta());
 /* v32: preload OCR shortly after first render instead of waiting for a
